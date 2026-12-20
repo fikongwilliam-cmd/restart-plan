@@ -1834,6 +1834,21 @@
           advancedLunge: store.advancedLunge
         };
       }
+      function hasLocalRecords() {
+        const blank = JSON.stringify(normalizeLog({}));
+        const dates = Object.keys(store.logs || {});
+        for (let i = 0; i < dates.length; i += 1) {
+          if (JSON.stringify(normalizeLog(store.logs[dates[i]])) !== blank) return true;
+        }
+        const blankRow = JSON.stringify(blankPhaseRow());
+        const pt = store.phaseTests || {};
+        for (let i = 0; i < ['w1', 'w4', 'w8', 'w12'].length; i += 1) {
+          const key = ['w1', 'w4', 'w8', 'w12'][i];
+          if (JSON.stringify(pt[key] || blankPhaseRow()) !== blankRow) return true;
+        }
+        if (Number(store.profile.weight) > 0 && Number(store.profile.weight) !== 68) return true;
+        return !!store.advancedLunge;
+      }
       async function applyRemotePayload(data) {
         if (!data || typeof data !== 'object' || !data.logs || typeof data.logs !== 'object') throw new Error('SYNC_DATA_INVALID');
         applyingRemote = true;
@@ -1893,6 +1908,13 @@
           const remoteTime = remotePayload ? Number(remotePayload.updatedAt) || 0 : 0;
           const localTime = localUpdatedAt || 0;
           let result;
+          if (!remote.exists && !hasLocalRecords()) {
+            sync.status = 'ok';
+            sync.message = '已连接；云端还没有记录，先在已有数据的设备上同步';
+            sync.lastSyncAt = '';
+            persist();
+            return { ok: true, action: 'empty' };
+          }
           if (remotePayload && remoteTime > localTime) {
             await applyRemotePayload(remotePayload);
             result = { ok: true, action: 'pulled' };
@@ -1955,7 +1977,7 @@
           sync.enabled = true;
           saveSyncConfig();
           sync.modalOpen = false;
-          toast(result.action === 'pulled' ? '云同步已连接：已拉取云端数据' : '云同步已连接：已上传本机数据');
+          toast(result.action === 'pulled' ? '云同步已连接：已拉取云端数据' : (result.action === 'empty' ? '云同步已连接；云端还没有记录' : '云同步已连接：已上传本机数据'));
         } else {
           sync.enabled = wasEnabled;
           if (!result.busy) toast('连接失败：' + (result.error || '请检查设置'));
@@ -1965,7 +1987,7 @@
         if (!sync.enabled) { toast('请先连接云同步'); return; }
         if (syncBusy) { toast('正在同步，请稍候'); return; }
         const result = await performSync();
-        if (result.ok) toast(result.action === 'pulled' ? '已拉取云端最新数据' : '已上传本机最新数据');
+        if (result.ok) toast(result.action === 'pulled' ? '已拉取云端最新数据' : (result.action === 'empty' ? '云端还没有记录' : '已上传本机最新数据'));
         else if (!result.busy) toast('同步失败：' + (result.error || '请稍后重试'));
       }
       function disconnectSync() {
