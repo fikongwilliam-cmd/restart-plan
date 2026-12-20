@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#123c31">
+  <meta name="description" content="重启计划：居家静音训练、211 饮食记录、专注记忆反应三线脑力训练，支持 GitHub 云端加密同步。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="重启计划">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>重启计划 · 饮食 / 体能 / 脑子</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" v-cloak></div>
+  <noscript>
+    <div style="padding:24px;font-family:sans-serif">这个页面需要启用 JavaScript 才能记录训练数据和使用脑力训练工具。</div>
+  </noscript>
+  <script src="vendor/vue.global.prod.js"></script>
+  <script src="data.js"></script>
+  <script src="demos.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
