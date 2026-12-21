@@ -1401,3 +1401,264 @@ button.check-pill:hover { border-color: #c9d9d0; color: #334a41; }
   .demo-cover-text strong { font-size: 10px; }
   .demo-cover-text small { font-size: 9px; max-width: 120px; }
 }
+
+/* ---------- 无畏契约专属视觉主题 ---------- */
+.line-card.valorant .line-mark { background: #ffe6e9; color: #d92f42; }
+.line-card.valorant .line-progress { background: #fff1f3; color: #d92f42; }
+.line-card.valorant.active {
+  background: linear-gradient(140deg, #0f1923 0%, #162833 60%, #1c2430 100%);
+  border-color: rgba(255, 70, 85, 0.72);
+  color: #ece8e1;
+  box-shadow: 0 10px 26px rgba(15, 25, 35, 0.18);
+}
+.line-card.valorant.active .line-copy strong { color: #ffffff; }
+.line-card.valorant.active .line-copy small { color: #aeb8c2; }
+.line-card.valorant.active .line-mark { background: rgba(255, 70, 85, 0.18); color: #ff8b95; }
+.line-card.valorant.active .line-progress { background: rgba(255, 70, 85, 0.18); color: #ff8b95; }
+.line-card.valorant.active.done .line-progress { background: #ff4655; color: #0f1923; }
+
+.valorant-card {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 24px 22px;
+  border: 1px solid rgba(255, 70, 85, 0.42);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  background:
+    radial-gradient(circle at 92% 12%, rgba(255, 70, 85, 0.16), transparent 32%),
+    linear-gradient(135deg, rgba(255, 70, 85, 0.07), transparent 35%),
+    repeating-linear-gradient(135deg, rgba(236, 232, 225, 0.035) 0 1px, transparent 1px 22px),
+    #0f1923;
+  color: #ece8e1;
+  box-shadow: 0 18px 40px rgba(10, 18, 26, 0.16);
+}
+.valorant-card::before {
+  content: "";
+  position: absolute; left: 0; top: 0; width: 120px; height: 4px;
+  background: linear-gradient(90deg, #ff4655, rgba(255, 70, 85, 0));
+}
+.valorant-bg-mark {
+  position: absolute; right: 12px; top: -34px;
+  font-family: 'Arial Narrow', 'Bahnschrift', Impact, sans-serif;
+  font-size: 220px; font-weight: 900; line-height: 1;
+  color: rgba(255, 70, 85, 0.055);
+  pointer-events: none; user-select: none;
+}
+.valorant-card .panel-head { align-items: flex-start; gap: 18px; margin-bottom: 14px; position: relative; z-index: 1; }
+.valorant-card .panel-head h3 { margin: 0; color: #fff; font-size: clamp(22px, 2.2vw, 30px); letter-spacing: -0.5px; line-height: 1.15; }
+.valorant-card .panel-head p { color: #b7c0c8; }
+.v-kicker { margin: 0 0 6px; color: #ff5d6b; font-size: 9.5px; font-weight: 800; letter-spacing: 2.2px; line-height: 1.2; }
+.v-sub { margin: 6px 0 0; max-width: 620px; font-size: 11px; line-height: 1.6; }
+.v-head-copy { min-width: 0; }
+.v-head-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none; }
+.valorant-card .soft-tag.v-count-tag {
+  background: rgba(255, 70, 85, 0.12);
+  border: 1px solid rgba(255, 70, 85, 0.36);
+  color: #ff919a;
+}
+.v-add-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 9px 15px;
+  border: 1px solid #ff4655;
+  border-radius: 0;
+  background: #ff4655;
+  color: #0f1923;
+  font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+  cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.v-add-btn:hover { background: #ff6270; }
+.v-add-btn:focus-visible { outline: 2px solid #ece8e1; outline-offset: 3px; }
+.valorant-note {
+  position: relative; z-index: 1;
+  margin: 0 0 4px;
+  padding: 10px 13px;
+  border: 1px solid rgba(236, 232, 225, 0.13);
+  border-left: 3px solid #ff4655;
+  border-radius: 0;
+  background: rgba(7, 14, 21, 0.42);
+  color: #aab4bd;
+  font-size: 10.5px;
+  line-height: 1.65;
+}
+.valorant-card .valorant-rows { position: relative; z-index: 1; }
+.valorant-card .valorant-row {
+  grid-template-columns: minmax(140px, 0.9fr) minmax(170px, 1.1fr) minmax(250px, 1.7fr);
+  border-bottom: 1px solid rgba(236, 232, 225, 0.12);
+  transition: background 0.18s ease;
+}
+.valorant-card .valorant-row:hover { background: rgba(255, 70, 85, 0.045); }
+.v-title-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.v-title-top strong { color: #f4f0e8; font-size: 13px; letter-spacing: 0.1px; }
+.v-delete {
+  flex: none;
+  width: 20px; height: 20px;
+  border: 1px solid rgba(236, 232, 225, 0.18);
+  border-radius: 50%;
+  background: transparent;
+  color: #95a2ad;
+  font-family: inherit; font-size: 12px; line-height: 1;
+  cursor: pointer;
+}
+.v-delete:hover { color: #ff8b95; border-color: rgba(255, 70, 85, 0.55); background: rgba(255, 70, 85, 0.1); }
+.valorant-card .v-title small { color: #8d9aa5; font-size: 9.5px; }
+.valorant-card .v-entry input {
+  border: 1px solid rgba(236, 232, 225, 0.2);
+  border-radius: 2px;
+  background: rgba(5, 11, 17, 0.72);
+  color: #f3efe7;
+  font-size: 11.5px;
+  letter-spacing: 0.2px;
+  caret-color: #ff4655;
+}
+.valorant-card .v-entry input::placeholder { color: #687783; }
+.valorant-card .v-entry input:focus { outline: none; border-color: #ff4655; box-shadow: 0 0 0 2px rgba(255, 70, 85, 0.18); }
+.valorant-card .v-entry small { color: #8d9aa5; font-size: 9.5px; }
+.valorant-card .v-entry b { color: #ff8b95; font-size: 10.5px; }
+.valorant-card .v-stats span { color: #8d9aa5; font-size: 9px; }
+.valorant-card .v-stats b { color: #ece8e1; font-size: 10.5px; }
+.valorant-card .valorant-trend {
+  position: relative; z-index: 1;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid rgba(236, 232, 225, 0.14);
+  border-radius: 0;
+  background: rgba(5, 11, 17, 0.48);
+}
+.valorant-card .trend-head h4 { color: #f3efe7; font-size: 12px; letter-spacing: 0.3px; }
+.valorant-card .trend-head p { color: #8d9aa5; font-size: 9.5px; }
+.valorant-card .trend-tabs button {
+  border: 1px solid rgba(236, 232, 225, 0.15);
+  border-radius: 0;
+  background: rgba(236, 232, 225, 0.035);
+  color: #a6b0ba;
+  font-size: 9.5px;
+  padding: 5px 9px;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+.valorant-card .trend-tabs button:hover { border-color: rgba(255, 70, 85, 0.4); color: #ece8e1; }
+.valorant-card .trend-tabs button.active { background: #ff4655; border-color: #ff4655; color: #0f1923; font-weight: 800; }
+.valorant-card .trend-chart { overflow-x: auto; padding-bottom: 2px; }
+.valorant-card .trend-chart svg { display: block; width: 100%; min-width: 500px; max-width: 760px; height: auto; margin-top: 10px; }
+.v-grid-line { stroke: rgba(236, 232, 225, 0.14); stroke-width: 1; }
+.v-axis-line { stroke: rgba(236, 232, 225, 0.5); stroke-width: 1.2; }
+.v-axis-text { fill: #aeb8c1; font-size: 12px; font-weight: 600; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+.v-axis-unit { fill: #ff8b95; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+.v-trend-line { fill: none; stroke: #ff4655; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(255, 70, 85, 0.35)); }
+.v-trend-point { fill: #0f1923; stroke: #ff5c6a; stroke-width: 2.5; }
+.v-trend-point:hover { fill: #ff4655; }
+.valorant-card .trend-caption { color: #8d9aa5; font-size: 9.5px; margin: 4px 0 0; padding-left: 2px; }
+.valorant-card .hint { color: #9ba7b1; }
+.v-history { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(236, 232, 225, 0.12); }
+.v-history h5 { margin: 0 0 8px; color: #d8d3c9; font-size: 10.5px; letter-spacing: 0.5px; }
+.v-history-row { display: grid; grid-template-columns: 92px 1fr auto; gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed rgba(236, 232, 225, 0.09); font-size: 10px; color: #9aa6b0; }
+.v-history-row:last-child { border-bottom: 0; }
+.v-history-row em { font-style: normal; color: #d8d3c9; }
+.v-history-row b { color: #ff8b95; }
+
+.valorant-modal-mask {
+  position: fixed; inset: 0; z-index: 112;
+  display: flex; align-items: center; justify-content: center;
+  padding: 18px;
+  background: rgba(5, 10, 15, 0.78);
+  backdrop-filter: blur(8px);
+}
+.valorant-modal {
+  width: min(520px, 94vw);
+  padding: 24px;
+  border: 1px solid rgba(255, 70, 85, 0.55);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+  background:
+    radial-gradient(circle at 92% 0%, rgba(255, 70, 85, 0.18), transparent 36%),
+    repeating-linear-gradient(135deg, rgba(236, 232, 225, 0.035) 0 1px, transparent 1px 20px),
+    #0f1923;
+  color: #ece8e1;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+.v-modal-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.v-modal-mark {
+  width: 38px; height: 38px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid #ff4655;
+  color: #ff4655;
+  font-family: Impact, 'Arial Narrow', sans-serif;
+  font-size: 22px;
+  transform: skew(-8deg);
+}
+.v-modal-head h4 { margin: 0; color: #fff; font-size: 19px; letter-spacing: -0.2px; }
+.v-modal-head > div:not(.v-modal-mark) { flex: 1; min-width: 0; }
+.v-modal-close {
+  width: 30px; height: 30px; flex: none;
+  display: grid; place-items: center;
+  border: 1px solid rgba(236, 232, 225, 0.24);
+  border-radius: 50%;
+  background: transparent;
+  color: #b8c2ca;
+  font-family: inherit; font-size: 16px; line-height: 1;
+  cursor: pointer;
+}
+.v-modal-close:hover { color: #ff8b95; border-color: rgba(255, 70, 85, 0.55); }
+.v-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 13px; font-size: 10.5px; font-weight: 700; color: #b8c2ca; }
+.v-field input {
+  width: 100%;
+  border: 1px solid rgba(236, 232, 225, 0.22);
+  border-radius: 2px;
+  background: rgba(5, 11, 17, 0.72);
+  color: #f3efe7;
+  padding: 11px 12px;
+  font-family: inherit; font-size: 13px;
+  caret-color: #ff4655;
+}
+.v-field input::placeholder { color: #6d7c88; }
+.v-field input:focus { outline: none; border-color: #ff4655; box-shadow: 0 0 0 2px rgba(255, 70, 85, 0.18); }
+.v-type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v-type-grid button {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  padding: 11px 12px;
+  border: 1px solid rgba(236, 232, 225, 0.18);
+  border-radius: 2px;
+  background: rgba(236, 232, 225, 0.035);
+  color: #b8c2ca;
+  font-family: inherit; font-size: 12px; font-weight: 700;
+  text-align: left; cursor: pointer;
+}
+.v-type-grid button small { font-size: 9.5px; font-weight: 500; color: #83919c; }
+.v-type-grid button.active { border-color: #ff4655; background: rgba(255, 70, 85, 0.14); color: #fff; }
+.v-type-grid button.active small { color: #ff9aa2; }
+.v-form-error { margin: 0 0 10px; color: #ff7d89; font-size: 10.5px; font-weight: 700; }
+.v-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.v-btn {
+  padding: 10px 16px;
+  border: 1px solid #ff4655;
+  border-radius: 0;
+  background: #ff4655;
+  color: #0f1923;
+  font-family: inherit; font-size: 11px; font-weight: 800;
+  cursor: pointer;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.v-btn:hover { background: #ff6270; }
+.v-btn.ghost { background: transparent; border-color: rgba(236, 232, 225, 0.26); color: #d6d1c8; }
+.v-btn.ghost:hover { border-color: rgba(236, 232, 225, 0.5); background: rgba(236, 232, 225, 0.06); }
+
+@media (max-width: 1024px) {
+  .valorant-card .valorant-row { grid-template-columns: 1fr 1fr; }
+  .valorant-card .v-stats { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .valorant-card { padding: 18px 15px 18px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
+  .valorant-card .panel-head { flex-direction: column; gap: 10px; }
+  .v-head-actions { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; }
+  .valorant-bg-mark { font-size: 150px; right: 4px; top: -18px; }
+  .valorant-card .valorant-row { grid-template-columns: 1fr; gap: 8px; }
+  .valorant-card .v-stats { grid-template-columns: 1fr 1fr 1fr; }
+  .valorant-card .valorant-trend { padding: 12px 10px; }
+  .valorant-card .trend-head { flex-direction: column; }
+  .valorant-card .trend-tabs { max-width: none; }
+  .v-history-row { grid-template-columns: 80px 1fr auto; }
+  .valorant-modal { padding: 18px; }
+  .v-modal-head h4 { font-size: 16px; }
+  .v-type-grid { grid-template-columns: 1fr 1fr; }
+}
