@@ -1,5 +1,5 @@
 /* 重启计划 PWA Service Worker */
-const CACHE_NAME = 'restart20-cache-v3';
+const CACHE_NAME = 'restart20-cache-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -43,17 +43,16 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then(function (cached) {
-      const network = fetch(request).then(function (response) {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
-        }
-        return response;
-      }).catch(function () {
+    fetch(request, { cache: 'no-store' }).then(function (response) {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(function (cache) { cache.put(request, copy); });
+      }
+      return response;
+    }).catch(function () {
+      return caches.match(request, { ignoreSearch: true }).then(function (cached) {
         return cached || Response.error();
       });
-      return cached || network;
     })
   );
 });
