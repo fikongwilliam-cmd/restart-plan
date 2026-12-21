@@ -1,5 +1,5 @@
 /* 重启计划 PWA Service Worker */
-const CACHE_NAME = 'restart20-cache-v2';
+const CACHE_NAME = 'restart20-cache-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const ASSETS = [
   './app.js',
   './data.js',
   './demos.js',
+  './valorant-seed.js',
+  './videos.js',
   './vendor/vue.global.prod.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
