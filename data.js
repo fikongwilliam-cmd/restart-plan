@@ -179,7 +179,7 @@
         '前脚离椅子太近 → 膝盖过度前移、蹲不下去。'
       ],
       quietNote: '无跳跃；椅子靠墙放稳，后脚轻放，不要踢椅子。',
-      alternate: '下肢还不稳、膝盖不舒服就切回反向弓步；第 4 周后再尝试。'
+      alternate: '站不稳就扶墙或把后脚放低；膝盖不适就先做坐椅起立，降低下蹲幅度。'
     },
     'water-jug-press': {
       id: 'water-jug-press',
@@ -213,17 +213,17 @@
       loadable: true,
       demo: 'double-arm-row',
       cues: [
-        '双脚与肩同宽，屈髋前倾约 45°，背保持平直。',
-        '双手抓住背包带，向腹部拉，肩胛骨向中间夹。',
-        '慢放回，别用身体上下起伏借力。'
+        '双脚与肩同宽，屈髋前倾约 45°，背保持平直，先沉肩。',
+        '双手抓住背包带，想象用肘部向后下方拉向髋部，顶峰停 1 秒。',
+        '慢放回，肩胛骨先向前打开；不要用身体上下起伏借力。'
       ],
       mistakes: [
         '弓背 → 腰椎压力大。',
-        '耸肩 → 颈肩代偿。',
+        '耸肩或只用手臂拉 → 颈肩、手臂先累，背部没感觉。',
         '甩身体 → 惯性借力，背部刺激不够且腰易累。'
       ],
       quietNote: '无噪声。',
-      alternate: '背酸时站直一点，或改单臂划船。'
+      alternate: '背酸就站直一点或减小前倾；先空手做 10 次肩胛后缩再开始。'
     },
     'single-leg-rdl': {
       id: 'single-leg-rdl',
@@ -296,16 +296,16 @@
   };
 
   const routineA = [
-    'backpack-squat',
+    'bulgarian-split-squat',
     'incline-pushup',
-    'backpack-row',
+    'double-arm-row',
     'single-leg-glute-bridge',
     'plank',
     'calf-raise'
   ];
 
   const routineB = [
-    'reverse-lunge',
+    'bulgarian-split-squat',
     'water-jug-press',
     'double-arm-row',
     'single-leg-rdl',
@@ -332,38 +332,38 @@
       quietNote: '袜子团很轻，落地几乎无声。'
     },
     {
-      id: 'wall-catch',
-      name: '对墙抛接软球',
-      target: '30 秒 × 2',
-      demo: 'wall-catch',
+      id: 'single-leg-side-tap',
+      name: '单脚站立左右点地',
+      target: '30 秒/侧 × 2',
+      demo: 'single-leg-side-tap',
       cues: [
-        '离墙约 1.5 米，用软球或袜子团。',
-        '手腕柔和抛向墙面，接反弹球；眼睛盯球。',
-        '站不稳可一脚在前；别用网球猛砸白墙。'
+        '单脚站稳，支撑腿膝盖微屈，髋部保持水平。',
+        '另一只脚向前、向侧、向后轻轻点地，再收回；左右都要做。',
+        '先扶墙找平衡，再慢慢脱手；点地不要用力跺。'
       ],
       mistakes: [
-        '硬球砸墙 → 墙面印子和噪声，楼下可能听到。',
-        '站太近 → 反应时间不足。',
-        '弯腰捡球太急 → 容易磕碰。'
+        '身体歪向支撑腿一侧 → 骨盆不稳。',
+        '点地太重、脚抬太高 → 失去平衡。',
+        '憋气 → 头晕。'
       ],
-      quietNote: '用袜子团或软球，轻抛轻接。'
+      quietNote: '不跳不跺，脚尖轻点地面，几乎无声。'
     },
     {
-      id: 'side-shuffle',
-      name: '侧滑步急停',
-      target: '5 次 × 2',
-      demo: 'side-shuffle',
+      id: 'wall-sit',
+      name: '靠墙静蹲',
+      target: '30–45 秒 × 2',
+      demo: 'wall-sit',
       cues: [
-        '屈膝降重心，双脚不并拢、不交叉。',
-        '向侧滑 3–4 步，急停稳住重心，再转身。',
-        '前脚掌着地，动作轻，别跳。'
+        '背、腰、臀贴墙，双脚与肩同宽，脚尖朝前。',
+        '沿墙慢慢下滑，膝盖顺脚尖方向，蹲到大腿接近平行或舒服角度。',
+        '保持呼吸，不憋气；站起时先往前迈半步再起身。'
       ],
       mistakes: [
-        '站太直 → 重心不稳。',
-        '膝盖内扣 → 膝压力大。',
-        '急停时脚踝外翻 → 容易扭伤。'
+        '膝盖内扣或过度前冲 → 膝前侧压力大。',
+        '腰离开墙、弓腰 → 腰部受力。',
+        '憋气或蹲太深 → 头晕、膝不适。'
       ],
-      quietNote: '用前脚掌轻滑，不跳不跺脚。'
+      quietNote: '完全无噪声，适合公寓和深夜。'
     }
   ];
 
@@ -403,6 +403,16 @@
       quietNote: '户外活动，不扰楼下。'
     }
   };
+
+  const valorantProjects = [
+    { id: 'front-100bot', name: '正面100bot', type: 'time', measure: '秒', better: 'lower', hint: '靶场正面击杀 100 个机器人，记录用时；越小越好。' },
+    { id: 'left-100bot', name: '左侧100bot', type: 'time', measure: '秒', better: 'lower', hint: '靶场左侧 100bot，记录用时；越小越好。' },
+    { id: 'right-100bot', name: '右侧100bot', type: 'time', measure: '秒', better: 'lower', hint: '靶场右侧 100bot，记录用时；越小越好。' },
+    { id: 'medium-bots', name: '中等靶', type: 'count', measure: '个', better: 'higher', hint: '中等难度靶，记录一局击杀个数；越大越好。' },
+    { id: 'medium-bots-jett', name: '中等靶（捷风）', type: 'count', measure: '个', better: 'higher', hint: '中等靶 · 捷风；记录个数，越大越好。' },
+    { id: 'medium-bots-chamber', name: '中等靶（尚博勒）', type: 'count', measure: '个', better: 'higher', hint: '中等靶 · 尚博勒；记录个数，越大越好。' },
+    { id: 'no-crosshair-100bot', name: '无准星100bot', type: 'time', measure: '秒', better: 'lower', hint: '隐藏准星打 100bot，练屏幕中心感；越小越好。' }
+  ];
 
   const takeout = [
     { name: '麻辣烫', lines: ['清汤、多菜；豆腐、鸡蛋、牛肉、虾', '少丸子少面，主食一拳；不喝汤底'] },
@@ -458,6 +468,7 @@
     takeout,
     menuDays,
     quickProtein,
+    valorantProjects,
     proteinFactor: 1.6
   };
 })();
