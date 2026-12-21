@@ -1,6 +1,6 @@
 /* 由 C:\Users\Mr\Desktop\训练记录表.xlsx 导入：2026-12-07 ~ 2026-12-21 */
 window.HEALTH_VALORANT_SEED = {
-  "version": 1,
+  "version": 2,
   "logs": {
     "2026-12-07": {
       "front-100bot": "160",
