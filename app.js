@@ -273,7 +273,11 @@
     valorantLogs: saved.valorantLogs,
     valorantSeedVersion: saved.valorantSeedVersion
   });
-  if (Number(store.valorantSeedVersion) < Number(VALORANT_SEED.version || 0)) {
+  function mergeValorantSeedIntoStore() {
+    if (!VALORANT_PROJECTS.length) return;
+    const seedVersion = Number(VALORANT_SEED.version || 0);
+    const hasAny = Object.keys(store.valorantLogs || {}).some(function (date) { return hasValorantAttempts(store.valorantLogs[date]); });
+    if (hasAny && Number(store.valorantSeedVersion) >= seedVersion) return;
     Object.keys(VALORANT_SEED.logs || {}).forEach(function (date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VALORANT_SEED.logs[date] || typeof VALORANT_SEED.logs[date] !== 'object') return;
       if (!store.valorantLogs[date]) store.valorantLogs[date] = {};
@@ -287,8 +291,9 @@
       });
       if (!Object.keys(store.valorantLogs[date]).length) delete store.valorantLogs[date];
     });
-    store.valorantSeedVersion = Number(VALORANT_SEED.version || 1);
+    store.valorantSeedVersion = Math.max(Number(store.valorantSeedVersion) || 0, seedVersion);
   }
+  mergeValorantSeedIntoStore();
 
   function ensureValorantDay(date) {
     if (!store.valorantLogs[date]) store.valorantLogs[date] = {};
@@ -2269,6 +2274,7 @@
             store.valorantLogs = normalizeValorantLogs(data.valorantLogs);
             store.valorantSeedVersion = Number(data.valorantSeedVersion) || store.valorantSeedVersion;
           }
+          mergeValorantSeedIntoStore();
           localUpdatedAt = Number(data.updatedAt) || Date.now();
           ensureLog(store.selectedDate);
           await nextTick();
