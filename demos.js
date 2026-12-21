@@ -540,6 +540,46 @@
       }
     },
 
+    'single-leg-side-tap': {
+      duration: 1650,
+      frames: [
+        P({
+          head: [168, 54], shoulder: [168, 80], hip: [168, 118],
+          elbow: [186, 96], hand: [198, 86], elbow2: [150, 98], hand2: [140, 108],
+          knee: [168, 156], ankle: [168, 194], toe: [186, 196],
+          knee2: [196, 152], ankle2: [194, 188], toe2: [208, 194]
+        }),
+        P({
+          head: [168, 54], shoulder: [168, 80], hip: [168, 118],
+          elbow: [186, 96], hand: [198, 86], elbow2: [150, 98], hand2: [140, 108],
+          knee: [168, 156], ankle: [168, 194], toe: [186, 196],
+          knee2: [214, 152], ankle2: [222, 190], toe2: [238, 196]
+        })
+      ],
+      front: function (ctx) {
+        roundRect(ctx, 196, 202, 48, 5, 2); ctx.fillStyle = 'rgba(222, 123, 67, 0.22)'; ctx.fill();
+      }
+    },
+
+    'wall-sit': {
+      duration: 2200,
+      frames: [
+        P({
+          head: [304, 58], shoulder: [304, 84], hip: [304, 118],
+          elbow: [288, 100], hand: [282, 122], elbow2: [318, 100], hand2: [320, 122],
+          knee: [270, 154], ankle: [262, 192], toe: [246, 196],
+          knee2: [282, 150], ankle2: [274, 192], toe2: [258, 196]
+        }),
+        P({
+          head: [304, 60], shoulder: [304, 86], hip: [304, 138],
+          elbow: [288, 106], hand: [282, 128], elbow2: [318, 106], hand2: [320, 128],
+          knee: [266, 150], ankle: [262, 192], toe: [246, 196],
+          knee2: [280, 148], ankle2: [274, 192], toe2: [258, 196]
+        })
+      ],
+      back: function (ctx) { drawWall(ctx); }
+    },
+
     'brisk-walk': {
       duration: 1350,
       frames: [
