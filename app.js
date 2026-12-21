@@ -142,12 +142,36 @@
     Object.keys(raw).forEach(function (date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !raw[date] || typeof raw[date] !== 'object') return;
       const day = {};
-      VALORANT_PROJECTS.forEach(function (p) {
-        const v = raw[date][p.id];
+      Object.keys(raw[date]).forEach(function (pid) {
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(pid)) return;
+        const v = raw[date][pid];
         if (v === null || v === undefined || String(v).trim() === '') return;
-        day[p.id] = String(v).trim();
+        day[pid] = String(v).trim();
       });
       if (Object.keys(day).length) out[date] = day;
+    });
+    return out;
+  }
+  function normalizeValorantCustomProjects(raw) {
+    const out = [];
+    if (!Array.isArray(raw)) return out;
+    const seen = {};
+    raw.forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      const id = String(p.id || '').trim();
+      const name = String(p.name || '').trim().slice(0, 24);
+      if (!/^custom-[A-Za-z0-9_-]{1,40}$/.test(id) || !name || seen[id]) return;
+      const type = p.type === 'count' ? 'count' : 'time';
+      seen[id] = true;
+      out.push({
+        id: id,
+        name: name,
+        type: type,
+        better: type === 'time' ? 'lower' : 'higher',
+        measure: type === 'time' ? '秒' : '个',
+        hint: type === 'time' ? '自定义计时项目；越小越好。' : '自定义计数项目；越大越好。',
+        custom: true
+      });
     });
     return out;
   }
@@ -257,6 +281,7 @@
       advancedLunge: !!(raw && raw.advancedLunge),
       valorantLogs: normalizeValorantLogs(raw && raw.valorantLogs),
       valorantSeedVersion: Number(raw && raw.valorantSeedVersion) || 0,
+      valorantCustomProjects: normalizeValorantCustomProjects(raw && raw.valorantCustomProjects),
       updatedAt: Number(raw && raw.updatedAt) || 0
     };
   }
@@ -271,7 +296,8 @@
     phaseTests: saved.phaseTests,
     advancedLunge: saved.advancedLunge,
     valorantLogs: saved.valorantLogs,
-    valorantSeedVersion: saved.valorantSeedVersion
+    valorantSeedVersion: saved.valorantSeedVersion,
+    valorantCustomProjects: saved.valorantCustomProjects
   });
   function mergeValorantSeedIntoStore() {
     if (!VALORANT_PROJECTS.length) return;
@@ -528,7 +554,8 @@
       phaseTests: store.phaseTests,
       advancedLunge: store.advancedLunge,
       valorantLogs: store.valorantLogs,
-      valorantSeedVersion: store.valorantSeedVersion
+      valorantSeedVersion: store.valorantSeedVersion,
+      valorantCustomProjects: store.valorantCustomProjects
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1062,8 +1089,15 @@
   /* ---------- 无畏契约靶场记录面板 ---------- */
   const ValorantPanel = {
     setup: function () {
-      const projects = DATA.valorantProjects || [];
-      const selectedProjectId = ref(projects.length ? projects[0].id : '');
+      const builtins = DATA.valorantProjects || [];
+      const selectedProjectId = ref(builtins.length ? builtins[0].id : '');
+      const showAdd = ref(false);
+      const newProjectName = ref('');
+      const newProjectType = ref('time');
+      const newProjectError = ref('');
+      const projects = computed(function () {
+        return builtins.concat(Array.isArray(store.valorantCustomProjects) ? store.valorantCustomProjects : []);
+      });
       function dayRaw(projectId) {
         const day = store.valorantLogs[store.selectedDate];
         return day && day[projectId] ? day[projectId] : '';
@@ -1076,7 +1110,7 @@
         if (!Object.keys(day).length) delete store.valorantLogs[store.selectedDate];
       }
       const rows = computed(function () {
-        return projects.map(function (p) {
+        return projects.value.map(function (p) {
           const dates = Object.keys(store.valorantLogs).filter(function (d) {
             const day = store.valorantLogs[d] || {};
             return valorantDailyBest(p, day[p.id]) !== null;
@@ -1106,45 +1140,88 @@
         if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
         return valorantNumberText(value, digits) + ' ' + project.measure;
       }
+      function niceStep(raw) {
+        const x = Math.max(Number(raw) || 0, 1e-6);
+        const exp = Math.floor(Math.log10(x));
+        const f = x / Math.pow(10, exp);
+        let nf = 10;
+        if (f <= 1) nf = 1; else if (f <= 2) nf = 2; else if (f <= 5) nf = 5;
+        return nf * Math.pow(10, exp);
+      }
+      function axisLabel(value) {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return '';
+        if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+        return String(Number(n.toFixed(2)));
+      }
       const selectedProject = computed(function () {
-        return projects.find(function (p) { return p.id === selectedProjectId.value; }) || projects[0];
+        return projects.value.find(function (p) { return p.id === selectedProjectId.value; }) || projects.value[0];
       });
       const trend = computed(function () {
         const p = selectedProject.value;
-        const empty = { project: p, points: [], line: '', dates: [], min: null, max: null, width: 560, height: 170 };
-        if (!p) return empty;
+        const base = {
+          project: p,
+          points: [],
+          line: '',
+          area: '',
+          dates: [],
+          yTicks: [],
+          xTicks: [],
+          width: 560,
+          height: 248,
+          plot: { left: 54, top: 20, right: 540, bottom: 198 },
+          min: null,
+          max: null
+        };
+        if (!p) return base;
         const dates = Object.keys(store.valorantLogs).filter(function (d) {
           return valorantDailyBest(p, (store.valorantLogs[d] || {})[p.id]) !== null;
         }).sort().slice(-14);
         const values = dates.map(function (d) { return valorantDailyBest(p, store.valorantLogs[d][p.id]); });
-        if (!values.length) return empty;
-        const min = Math.min.apply(null, values);
-        const max = Math.max.apply(null, values);
-        const width = 560;
-        const height = 170;
-        const padX = 22;
-        const padTop = 16;
-        const padBottom = 24;
-        const span = Math.max(max - min, 0.001);
+        if (!values.length) return base;
+        const minValue = Math.min.apply(null, values);
+        const maxValue = Math.max.apply(null, values);
+        const step = niceStep(Math.max(maxValue - minValue, 1e-6) / 4);
+        let yMin = Math.floor(minValue / step) * step;
+        let yMax = Math.ceil(maxValue / step) * step;
+        if (yMax <= yMin) yMax = yMin + step;
+        const plot = base.plot;
+        const plotW = plot.right - plot.left;
+        const plotH = plot.bottom - plot.top;
+        const yFor = function (v) { return plot.bottom - (v - yMin) / (yMax - yMin) * plotH; };
         const points = values.map(function (v, i) {
           return {
-            x: padX + (values.length === 1 ? (width - padX * 2) / 2 : i * (width - padX * 2) / (values.length - 1)),
-            y: padTop + (max - v) / span * (height - padTop - padBottom),
+            x: values.length === 1 ? plot.left + plotW / 2 : plot.left + i * plotW / (values.length - 1),
+            y: yFor(v),
             value: v,
             date: dates[i],
             label: dates[i].slice(5)
           };
         });
-        return {
-          project: p,
+        const yTicks = [];
+        for (let v = yMin; v <= yMax + step * 0.001; v += step) {
+          yTicks.push({ value: v, y: yFor(v), label: axisLabel(v) });
+        }
+        let xTicks = [];
+        if (points.length <= 6) {
+          xTicks = points.map(function (pt) { return { x: pt.x, label: pt.label }; });
+        } else {
+          const maxLabels = 6;
+          for (let k = 0; k < maxLabels; k += 1) {
+            const idx = Math.round(k * (points.length - 1) / (maxLabels - 1));
+            xTicks.push({ x: points[idx].x, label: points[idx].label });
+          }
+        }
+        return Object.assign({}, base, {
           points: points,
-          line: points.map(function (pt) { return pt.x.toFixed(1) + ',' + pt.y.toFixed(1); }).join(' '),
           dates: dates,
-          min: min,
-          max: max,
-          width: width,
-          height: height
-        };
+          yTicks: yTicks,
+          xTicks: xTicks,
+          min: minValue,
+          max: maxValue,
+          line: points.map(function (pt) { return pt.x.toFixed(1) + ',' + pt.y.toFixed(1); }).join(' '),
+          area: 'M ' + points[0].x.toFixed(1) + ' ' + plot.bottom + ' L ' + points.map(function (pt) { return pt.x.toFixed(1) + ' ' + pt.y.toFixed(1); }).join(' L ') + ' L ' + points[points.length - 1].x.toFixed(1) + ' ' + plot.bottom + ' Z'
+        });
       });
       const trendDirection = computed(function () {
         const p = selectedProject.value;
@@ -1153,23 +1230,92 @@
       const todayCount = computed(function () {
         const day = store.valorantLogs[store.selectedDate] || {};
         let count = 0;
-        projects.forEach(function (p) { if (valorantDailyBest(p, day[p.id]) !== null) count += 1; });
+        projects.value.forEach(function (p) { if (valorantDailyBest(p, day[p.id]) !== null) count += 1; });
         return count;
       });
+      const historyRows = computed(function () {
+        const p = selectedProject.value;
+        if (!p) return [];
+        return Object.keys(store.valorantLogs).filter(function (d) {
+          return valorantDailyBest(p, (store.valorantLogs[d] || {})[p.id]) !== null;
+        }).sort().reverse().slice(0, 12).map(function (date) {
+          const raw = store.valorantLogs[date][p.id];
+          return { date: date, raw: raw, best: valorantDailyBest(p, raw) };
+        });
+      });
       function pickProject(id) { selectedProjectId.value = id; }
-      return { projects, store, selectedProjectId, selectedProject, rows, trend, trendDirection, todayCount, valueText, setValue, pickProject };
+      function openAdd() {
+        newProjectName.value = '';
+        newProjectType.value = 'time';
+        newProjectError.value = '';
+        showAdd.value = true;
+      }
+      function closeAdd() { showAdd.value = false; }
+      function addProject() {
+        const name = String(newProjectName.value || '').trim().slice(0, 24);
+        if (!name) { newProjectError.value = '请填写项目名称'; return; }
+        if (projects.value.some(function (p) { return p.name === name; })) { newProjectError.value = '已经有同名项目了'; return; }
+        const type = newProjectType.value === 'count' ? 'count' : 'time';
+        const id = 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+        const project = {
+          id: id,
+          name: name,
+          type: type,
+          better: type === 'time' ? 'lower' : 'higher',
+          measure: type === 'time' ? '秒' : '个',
+          hint: type === 'time' ? '自定义计时项目；越小越好。' : '自定义计数项目；越大越好。',
+          custom: true
+        };
+        if (!Array.isArray(store.valorantCustomProjects)) store.valorantCustomProjects = [];
+        store.valorantCustomProjects.push(project);
+        selectedProjectId.value = id;
+        showAdd.value = false;
+        toast('已新建项目：' + name);
+      }
+      function removeProject(project) {
+        if (!project || !project.custom) return;
+        if (typeof window !== 'undefined' && !window.confirm('删除项目「' + project.name + '」及它的所有记录？')) return;
+        store.valorantCustomProjects = (store.valorantCustomProjects || []).filter(function (p) { return p.id !== project.id; });
+        Object.keys(store.valorantLogs || {}).forEach(function (date) {
+          const day = store.valorantLogs[date];
+          if (day && Object.prototype.hasOwnProperty.call(day, project.id)) {
+            delete day[project.id];
+            if (!Object.keys(day).length) delete store.valorantLogs[date];
+          }
+        });
+        if (selectedProjectId.value === project.id) {
+          selectedProjectId.value = builtins.length ? builtins[0].id : ((projects.value[0] || {}).id || '');
+        }
+        toast('已删除项目：' + project.name);
+      }
+      return {
+        store, projects, selectedProjectId, selectedProject, rows, trend, trendDirection, todayCount,
+        valueText, setValue, pickProject, historyRows,
+        showAdd, newProjectName, newProjectType, newProjectError, openAdd, closeAdd, addProject, removeProject
+      };
     },
     template: `
       <div class="panel valorant-card">
+        <div class="valorant-bg-mark" aria-hidden="true">V</div>
         <div class="panel-head">
-          <div><h3>无畏契约 · 靶场记录</h3><p>一个格子可以填多次成绩，用 / 隔开；100bot 用时越短越好，中等靶个数越多越好。</p></div>
-          <span class="soft-tag teal">当日已记 {{ todayCount }}/{{ projects.length }} 项</span>
+          <div class="v-head-copy">
+            <p class="v-kicker">VALORANT // RANGE LOG</p>
+            <h3>无畏契约 · 靶场记录</h3>
+            <p class="v-sub">一个格子可以填多次成绩，用 / 隔开；100bot 用时越短越好，中等靶个数越多越好。</p>
+          </div>
+          <div class="v-head-actions">
+            <span class="soft-tag v-count-tag">当日已记 {{ todayCount }}/{{ projects.length }} 项</span>
+            <button type="button" class="v-add-btn" @click="openAdd">＋ 新建项目</button>
+          </div>
         </div>
-        <p class="valorant-note">100bot = 靶场击杀 100 个机器人计时；中等靶 = 中等难度靶个数；无准星100bot = 隐藏准星练屏幕中心感。直接填你当天每次的成绩，下面会自动取当日最好、历史最好和平均。</p>
+        <p class="valorant-note">100bot = 靶场击杀 100 个机器人计时；中等靶 = 中等难度靶个数；无准星100bot = 隐藏准星练屏幕中心感。填你当天每次的成绩，下面自动算当日最好、历史最好和平均。</p>
         <div class="valorant-rows">
           <div class="valorant-row" v-for="row in rows" :key="row.project.id">
             <div class="v-title">
-              <strong>{{ row.project.name }}</strong>
+              <div class="v-title-top">
+                <strong>{{ row.project.name }}</strong>
+                <button v-if="row.project.custom" type="button" class="v-delete" @click="removeProject(row.project)" :aria-label="'删除项目 ' + row.project.name">×</button>
+              </div>
               <small>{{ row.project.type === 'time' ? '秒 · 越小越好' : '个 · 越大越好' }}</small>
             </div>
             <div class="v-entry">
@@ -1192,18 +1338,62 @@
           </div>
           <div v-if="trend.points.length" class="trend-chart">
             <svg :viewBox="'0 0 ' + trend.width + ' ' + trend.height" role="img" :aria-label="selectedProject.name + ' 趋势图'">
-              <line x1="22" y1="146" x2="538" y2="146" stroke="#dfe8e1" stroke-width="1"></line>
-              <line x1="22" y1="16" x2="22" y2="146" stroke="#dfe8e1" stroke-width="1"></line>
-              <polyline :points="trend.line" fill="none" stroke="#1b8a6b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline>
-              <circle v-for="pt in trend.points" :key="pt.date" :cx="pt.x" :cy="pt.y" r="4" fill="#ffffff" stroke="#1b8a6b" stroke-width="2.5">
+              <defs>
+                <linearGradient id="valorantAreaFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ff4655" stop-opacity="0.4"></stop>
+                  <stop offset="100%" stop-color="#ff4655" stop-opacity="0"></stop>
+                </linearGradient>
+              </defs>
+              <template v-for="tick in trend.yTicks" :key="'y' + tick.value">
+                <line class="v-grid-line" :x1="trend.plot.left" :x2="trend.plot.right" :y1="tick.y" :y2="tick.y"></line>
+                <text class="v-axis-text" :x="trend.plot.left - 9" :y="tick.y + 4" text-anchor="end">{{ tick.label }}</text>
+              </template>
+              <template v-for="tick in trend.xTicks" :key="'x' + tick.label">
+                <line class="v-grid-line" :x1="tick.x" :x2="tick.x" :y1="trend.plot.bottom" :y2="trend.plot.bottom + 5"></line>
+                <text class="v-axis-text" :x="tick.x" :y="trend.plot.bottom + 22" text-anchor="middle">{{ tick.label }}</text>
+              </template>
+              <line class="v-axis-line" :x1="trend.plot.left" :x2="trend.plot.right" :y1="trend.plot.bottom" :y2="trend.plot.bottom"></line>
+              <line class="v-axis-line" :x1="trend.plot.left" :x2="trend.plot.left" :y1="trend.plot.top" :y2="trend.plot.bottom"></line>
+              <text class="v-axis-unit" :x="trend.plot.left" :y="trend.plot.top - 7">{{ selectedProject.measure }}</text>
+              <path :d="trend.area" fill="url(#valorantAreaFill)"></path>
+              <polyline class="v-trend-line" :points="trend.line"></polyline>
+              <circle v-for="pt in trend.points" :key="pt.date" class="v-trend-point" :cx="pt.x" :cy="pt.y" r="4">
                 <title>{{ pt.label }}：{{ pt.value }} {{ trend.project.measure }}</title>
               </circle>
             </svg>
-            <div class="trend-axis"><span>{{ trend.dates[0] }}</span><span>{{ trend.dates[trend.dates.length - 1] }}</span></div>
-            <p class="trend-caption">共 {{ trend.points.length }} 天 · 最低 {{ valueText(trend.project, trend.min) }} / 最高 {{ valueText(trend.project, trend.max) }}</p>
+            <p class="trend-caption">横轴：日期 · 纵轴：成绩（{{ selectedProject.measure }}） · 共 {{ trend.points.length }} 天</p>
           </div>
           <p v-else class="hint">这个项目还没有成绩；填进上面的格子后会出现趋势。</p>
+          <div v-if="historyRows.length" class="v-history">
+            <h5>{{ selectedProject.name }} · 最近记录</h5>
+            <div class="v-history-row" v-for="h in historyRows" :key="h.date">
+              <span>{{ h.date }}</span>
+              <em>{{ h.raw }}</em>
+              <b>{{ valueText(selectedProject, h.best) }}</b>
+            </div>
+          </div>
         </div>
+        <teleport to="body">
+          <div v-if="showAdd" class="valorant-modal-mask" @click.self="closeAdd">
+            <div class="valorant-modal" role="dialog" aria-modal="true" aria-labelledby="v-add-title">
+              <div class="v-modal-head">
+                <div class="v-modal-mark">V</div>
+                <div><p class="v-kicker">VALORANT // NEW DRILL</p><h4 id="v-add-title">新建靶场项目</h4></div>
+                <button type="button" class="v-modal-close" @click="closeAdd" aria-label="关闭">×</button>
+              </div>
+              <label class="v-field"><span>项目名称</span><input type="text" v-model="newProjectName" maxlength="24" placeholder="例如：侧面100bot" @keyup.enter="addProject"></label>
+              <div class="v-field"><span>计分方式</span><div class="v-type-grid">
+                <button type="button" :class="{ active: newProjectType === 'time' }" @click="newProjectType = 'time'">计时 · 秒<small>越小越好</small></button>
+                <button type="button" :class="{ active: newProjectType === 'count' }" @click="newProjectType = 'count'">计数 · 个<small>越大越好</small></button>
+              </div></div>
+              <p v-if="newProjectError" class="v-form-error">{{ newProjectError }}</p>
+              <div class="v-modal-actions">
+                <button type="button" class="v-btn ghost" @click="closeAdd">取消</button>
+                <button type="button" class="v-btn" @click="addProject">创建项目</button>
+              </div>
+            </div>
+          </div>
+        </teleport>
       </div>`
   };
 
@@ -2079,6 +2269,7 @@
             advancedLunge: store.advancedLunge,
             valorantLogs: store.valorantLogs,
             valorantSeedVersion: store.valorantSeedVersion,
+            valorantCustomProjects: store.valorantCustomProjects,
             updatedAt: localUpdatedAt
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -2186,6 +2377,7 @@
         if (raw.valorantLogs && typeof raw.valorantLogs === 'object') {
           store.valorantLogs = normalizeValorantLogs(raw.valorantLogs);
           store.valorantSeedVersion = Number(raw.valorantSeedVersion) || store.valorantSeedVersion;
+          if (Array.isArray(raw.valorantCustomProjects)) store.valorantCustomProjects = normalizeValorantCustomProjects(raw.valorantCustomProjects);
         }
         const latest = dates[dates.length - 1];
         ensureLog(latest);
@@ -2235,7 +2427,8 @@
           phaseTests: store.phaseTests,
           advancedLunge: store.advancedLunge,
           valorantLogs: store.valorantLogs,
-          valorantSeedVersion: store.valorantSeedVersion
+          valorantSeedVersion: store.valorantSeedVersion,
+          valorantCustomProjects: store.valorantCustomProjects
         };
       }
       function hasLocalRecords() {
@@ -2251,6 +2444,7 @@
           if (JSON.stringify(pt[key] || blankPhaseRow()) !== blankRow) return true;
         }
         if (Number(store.profile.weight) > 0 && Number(store.profile.weight) !== 68) return true;
+        if ((store.valorantCustomProjects || []).length) return true;
         if (Object.keys(store.valorantLogs || {}).some(function (d) { return hasValorantAttempts(store.valorantLogs[d]); })) return true;
         return !!store.advancedLunge;
       }
@@ -2273,6 +2467,7 @@
           if (data.valorantLogs && typeof data.valorantLogs === 'object') {
             store.valorantLogs = normalizeValorantLogs(data.valorantLogs);
             store.valorantSeedVersion = Number(data.valorantSeedVersion) || store.valorantSeedVersion;
+            if (Array.isArray(data.valorantCustomProjects)) store.valorantCustomProjects = normalizeValorantCustomProjects(data.valorantCustomProjects);
           }
           mergeValorantSeedIntoStore();
           localUpdatedAt = Number(data.updatedAt) || Date.now();
