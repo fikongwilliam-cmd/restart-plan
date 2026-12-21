@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#123c31">
-  <meta name="description" content="重启计划：居家静音训练、211 饮食记录、专注记忆反应三线脑力训练，支持 GitHub 云端加密同步。">
+  <meta name="description" content="重启计划：居家静音训练、三餐饮自由记录与自动分析、专注/记忆/无畏契约靶场三线，支持 GitHub 云端加密同步。">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="重启计划">
@@ -21,13 +21,17 @@
     <div style="padding:24px;font-family:sans-serif">这个页面需要启用 JavaScript 才能记录训练数据和使用脑力训练工具。</div>
   </noscript>
   <script src="vendor/vue.global.prod.js"></script>
+  <script src="valorant-seed.js"></script>
+  <script src="videos.js"></script>
   <script src="data.js"></script>
   <script src="demos.js"></script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js').catch(function () {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          if (reg && reg.update) reg.update();
+        }).catch(function () {});
       });
     }
   </script>
