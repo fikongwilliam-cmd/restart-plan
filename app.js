@@ -112,6 +112,135 @@
     return base;
   }
 
+  const BRAIN_TIMER_KEY = 'restart20-brain-timer-v1';
+  const VALORANT_SEED = (window.HEALTH_VALORANT_SEED && typeof window.HEALTH_VALORANT_SEED === 'object') ? window.HEALTH_VALORANT_SEED : { version: 0, logs: {} };
+  const VALORANT_PROJECTS = DATA.valorantProjects || [];
+  const VALORANT_PROJECT_MAP = {};
+  VALORANT_PROJECTS.forEach(function (p) { VALORANT_PROJECT_MAP[p.id] = p; });
+
+  function parseValorantAttempts(raw) {
+    if (Array.isArray(raw)) return raw.map(Number).filter(function (n) { return Number.isFinite(n); });
+    if (raw === null || raw === undefined) return [];
+    const nums = String(raw).replace(/[sS秒个]/g, ' ').match(/-?\d+(?:\.\d+)?/g);
+    if (!nums) return [];
+    return nums.map(Number).filter(function (n) { return Number.isFinite(n); });
+  }
+  function valorantDailyBest(project, raw) {
+    const nums = parseValorantAttempts(raw);
+    if (!nums.length) return null;
+    return project.better === 'higher' ? Math.max.apply(null, nums) : Math.min.apply(null, nums);
+  }
+  function valorantNumberText(value, digits) {
+    if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+    const n = Number(value);
+    if (digits && Math.abs(n - Math.round(n)) > 0.001) return n.toFixed(digits).replace(/\.0$/, '');
+    return String(Math.round(n * 10) / 10);
+  }
+  function normalizeValorantLogs(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach(function (date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !raw[date] || typeof raw[date] !== 'object') return;
+      const day = {};
+      VALORANT_PROJECTS.forEach(function (p) {
+        const v = raw[date][p.id];
+        if (v === null || v === undefined || String(v).trim() === '') return;
+        day[p.id] = String(v).trim();
+      });
+      if (Object.keys(day).length) out[date] = day;
+    });
+    return out;
+  }
+  function hasValorantAttempts(raw) {
+    return Object.keys(raw || {}).some(function (pid) { return parseValorantAttempts(raw[pid]).length > 0; });
+  }
+
+  const DIET_FOOD_WORDS = {
+    protein: ['鸡蛋', '蛋', '牛奶', '酸奶', '奶酪', '豆浆', '豆腐', '豆干', '腐竹', '黄豆', '黑豆', '毛豆', '鸡胸', '鸡肉', '鸡腿', '鸡翅', '牛肉', '猪肉', '瘦肉', '里脊', '排骨', '鱼肉', '鱼', '虾', '三文鱼', '金枪鱼', '海鲜', '贝', '鱿鱼', '火腿', '培根', '午餐肉', '蛋白粉', '豆制品'],
+    veg: ['青菜', '蔬菜', '西兰花', '生菜', '菠菜', '番茄', '西红柿', '黄瓜', '胡萝卜', '彩椒', '青椒', '茄子', '豆角', '蘑菇', '木耳', '海带', '白菜', '包菜', '花菜', '油麦菜', '空心菜', '卷心菜', '芹菜', '冬瓜', '南瓜', '西葫芦', '洋葱', '萝卜', '豆芽', '秋葵', '芦笋', '紫甘蓝', '菜'],
+    carb: ['米饭', '炒饭', '盖饭', '饭团', '拌饭', '饭', '面条', '拉面', '拌面', '面', '馒头', '包子', '面包', '吐司', '燕麦', '麦片', '粥', '稀饭', '玉米', '红薯', '土豆', '山药', '紫薯', '饺子', '馄饨', '河粉', '米粉', '粉条', '藜麦', '糙米', '全麦', '饼'],
+    fruit: ['苹果', '香蕉', '橙子', '橘子', '蓝莓', '草莓', '葡萄', '西瓜', '梨', '桃子', '猕猴桃', '芒果', '火龙果', '柚子', '樱桃', '水果'],
+    sweet: ['奶茶', '可乐', '雪碧', '含糖', '饮料', '果汁', '蛋糕', '甜点', '甜品', '糖果', '巧克力', '饼干', '冰淇淋', '糖水', '冰激凌', '果茶', '奶昔'],
+    fried: ['炸', '油炸', '薯条', '炸鸡', '烧烤', '油条', '方便面', '泡面', '夜宵', '酥', '煎炸']
+  };
+  function containsAny(text, words) {
+    const s = String(text || '');
+    if (!s.trim()) return false;
+    return words.some(function (w) { return s.indexOf(w) !== -1; });
+  }
+  function analyzeMealText(text) {
+    const t = String(text || '').trim();
+    const empty = !t;
+    return {
+      text: t,
+      empty: empty,
+      protein: !empty && containsAny(t, DIET_FOOD_WORDS.protein),
+      veg: !empty && containsAny(t, DIET_FOOD_WORDS.veg),
+      carb: !empty && containsAny(t, DIET_FOOD_WORDS.carb),
+      fruit: !empty && containsAny(t, DIET_FOOD_WORDS.fruit),
+      sweet: !empty && containsAny(t, DIET_FOOD_WORDS.sweet),
+      fried: !empty && containsAny(t, DIET_FOOD_WORDS.fried)
+    };
+  }
+  const DIET_MEAL_LABELS = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '加餐' };
+  function analyzeDiet(log) {
+    const d = log && log.diet ? log.diet : { meals: {} };
+    const mainKeys = ['breakfast', 'lunch', 'dinner'];
+    const meals = mainKeys.map(function (key) {
+      const raw = d.meals && d.meals[key] ? d.meals[key] : {};
+      const a = analyzeMealText(raw.note || '');
+      return Object.assign({ key: key, label: DIET_MEAL_LABELS[key] }, a);
+    });
+    const snackRaw = d.meals && d.meals.snack ? d.meals.snack : {};
+    const snack = Object.assign({ key: 'snack', label: '加餐' }, analyzeMealText(snackRaw.note || ''));
+    const logged = meals.filter(function (m) { return !m.empty; }).length;
+    const coverage = { protein: 0, veg: 0, carb: 0, fruit: 0 };
+    meals.forEach(function (m) {
+      if (m.protein) coverage.protein += 1;
+      if (m.veg) coverage.veg += 1;
+      if (m.carb) coverage.carb += 1;
+      if (m.fruit) coverage.fruit += 1;
+    });
+    const missing = [];
+    meals.forEach(function (m) {
+      if (m.empty) { missing.push(m.label + '还没记录'); return; }
+      const groups = [];
+      if (!m.protein) groups.push('蛋白质');
+      if (!m.veg) groups.push('蔬菜');
+      if (!m.carb) groups.push('主食');
+      if (groups.length) missing.push(m.label + '缺' + groups.join('、'));
+      else missing.push(m.label + '结构齐了');
+    });
+    const flagged = [];
+    meals.concat([snack]).forEach(function (m) {
+      if (m.sweet) flagged.push(m.label + '含糖饮料/甜食');
+      if (m.fried) flagged.push(m.label + '油炸/夜宵');
+    });
+    const tips = [];
+    if (logged === 0) {
+      tips.push('在早、午、晚三个框里写下吃了什么，我会自动分析缺什么。');
+    } else {
+      if (logged < 3) tips.push('还有 ' + (3 - logged) + ' 餐没记，记完后分析会更准确。');
+      if (coverage.protein < logged) tips.push('蛋白质只出现在 ' + coverage.protein + '/' + logged + ' 餐：下餐加一掌心鸡蛋、牛奶、瘦肉、鱼或豆腐。');
+      if (coverage.veg < logged) tips.push('蔬菜只出现在 ' + coverage.veg + '/' + logged + ' 餐：午晚各补两拳蔬菜，深色蔬菜优先。');
+      if (coverage.carb < logged) tips.push('主食只出现在 ' + coverage.carb + '/' + logged + ' 餐：每餐一拳，训练日别把主食减太狠。');
+      if (logged === 3 && meals.every(function (m) { return m.protein && m.veg && m.carb; })) tips.push('三餐结构齐了，接下来看烹饪方式：少油炸、少含糖饮料。');
+      if (coverage.fruit === 0 && logged === 3) tips.push('今天还没记水果；水果不是必须，想加就在加餐里写一个拳头大小的水果。');
+      if (flagged.length) tips.push('自动识别到：' + flagged.join('、') + '。今天尽量少碰含糖饮料和油炸夜宵。');
+    }
+    return {
+      meals: meals,
+      snack: snack,
+      logged: logged,
+      complete: logged === 3,
+      coverage: coverage,
+      missing: missing,
+      flagged: flagged,
+      tips: tips,
+      badge: logged === 3 ? '三餐已记录' : '已记 ' + logged + '/3 餐'
+    };
+  }
+
   function loadSaved() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) { raw = null; }
@@ -126,6 +255,8 @@
       logs: logs,
       phaseTests: normalizePhaseTests(raw && raw.phaseTests),
       advancedLunge: !!(raw && raw.advancedLunge),
+      valorantLogs: normalizeValorantLogs(raw && raw.valorantLogs),
+      valorantSeedVersion: Number(raw && raw.valorantSeedVersion) || 0,
       updatedAt: Number(raw && raw.updatedAt) || 0
     };
   }
@@ -138,8 +269,34 @@
     selectedDate: TODAY,
     logs: saved.logs,
     phaseTests: saved.phaseTests,
-    advancedLunge: saved.advancedLunge
+    advancedLunge: saved.advancedLunge,
+    valorantLogs: saved.valorantLogs,
+    valorantSeedVersion: saved.valorantSeedVersion
   });
+  if (Number(store.valorantSeedVersion) < Number(VALORANT_SEED.version || 0)) {
+    Object.keys(VALORANT_SEED.logs || {}).forEach(function (date) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !VALORANT_SEED.logs[date] || typeof VALORANT_SEED.logs[date] !== 'object') return;
+      if (!store.valorantLogs[date]) store.valorantLogs[date] = {};
+      VALORANT_PROJECTS.forEach(function (p) {
+        const incoming = VALORANT_SEED.logs[date][p.id];
+        if (incoming === null || incoming === undefined) return;
+        const current = store.valorantLogs[date][p.id];
+        if (current === null || current === undefined || String(current).trim() === '') {
+          store.valorantLogs[date][p.id] = String(incoming);
+        }
+      });
+      if (!Object.keys(store.valorantLogs[date]).length) delete store.valorantLogs[date];
+    });
+    store.valorantSeedVersion = Number(VALORANT_SEED.version || 1);
+  }
+
+  function ensureValorantDay(date) {
+    if (!store.valorantLogs[date]) store.valorantLogs[date] = {};
+    return store.valorantLogs[date];
+  }
+  function hasValorantFor(date) {
+    return hasValorantAttempts(store.valorantLogs[date] || {});
+  }
 
   function ensureLog(date) {
     if (!store.logs[date]) store.logs[date] = blankLog();
@@ -174,10 +331,7 @@
     const p = currentPlan.value;
     if (p.type !== 'strength') return [];
     const ids = p.key === 'A' ? DATA.routineA : DATA.routineB;
-    return ids.map(function (id) {
-      if (id === 'reverse-lunge' && store.week >= 4 && store.advancedLunge) return DATA.exercises['bulgarian-split-squat'];
-      return DATA.exercises[id];
-    });
+    return ids.map(function (id) { return DATA.exercises[id]; }).filter(Boolean);
   });
   const currentCardio = computed(function () {
     const p = currentPlan.value;
@@ -197,20 +351,18 @@
     const water = clamp(Number(d.water) || 0, 0, 8);
     const protein = Number(d.protein) || 0;
     const target = proteinTarget.value;
-    let mealsHit = 0;
-    ['breakfast', 'lunch', 'dinner'].forEach(function (k) {
-      const m = d.meals[k];
-      if (m && m.protein && m.veg && m.carb) mealsHit += 1;
-    });
+    const analysis = analyzeDiet(currentLog.value);
     const waterPart = Math.min(water / 8, 1);
     const proteinPart = target > 0 ? Math.min(protein / target, 1) : 0;
-    const mealPart = Math.min(mealsHit / 2, 1);
+    const mealPart = Math.min(analysis.logged / 3, 1);
     return {
       water: water,
       waterMl: water * 250,
       protein: protein,
       target: target,
-      mealsHit: mealsHit,
+      mealsLogged: analysis.logged,
+      mealsHit: analysis.logged,
+      analysis: analysis,
       percent: Math.round(waterPart * 35 + proteinPart * 35 + mealPart * 30)
     };
   });
@@ -226,8 +378,7 @@
     const videoDone = videoVal !== '' && videoVal !== null && videoVal !== undefined && videoNum >= 0 && videoNum <= 30;
     const memoryRounds = Number(b.memoryRounds) || 0;
     const memoryBest = b.memoryBest === null || b.memoryBest === undefined || b.memoryBest === '' ? null : Number(b.memoryBest);
-    const reactionRounds = Number(b.reactionRounds) || 0;
-    const reactionBest = b.reactionBestMs === null || b.reactionBestMs === undefined || b.reactionBestMs === '' ? null : Number(b.reactionBestMs);
+    const valorantDone = hasValorantFor(store.selectedDate);
     return [
       { key: 'focus50', track: 'focus', label: '专注 50 分钟', done: focus >= 50, hint: focus + ' / 50 分钟' },
       { key: 'phone', track: 'focus', label: '手机不进卧室', done: !!b.phoneAway, hint: b.phoneAway ? '已做到' : '睡前放客厅' },
@@ -235,16 +386,16 @@
       { key: 'read', track: 'memory', label: '阅读 + 3 句话', done: readDone, hint: readDone ? '已记录' : '10–15 页 + 复述' },
       { key: 'skill', track: 'memory', label: '新技能 20 分钟', done: skill >= 20, hint: skill + ' / 20 分钟' },
       { key: 'memoryGame', track: 'memory', label: '词表回忆 1 轮', done: memoryRounds >= 1, hint: memoryRounds >= 1 ? ('最高 ' + (memoryBest !== null ? memoryBest + '/8' : '已完成')) : '8 个词 · 20 秒' },
-      { key: 'reaction', track: 'reaction', label: '视觉反应 1 轮', done: reactionRounds >= 1, hint: reactionRounds >= 1 ? ('最快 ' + (reactionBest !== null ? Math.round(reactionBest) + ' ms' : '已完成')) : '5 次测试' }
+      { key: 'valorant', track: 'valorant', label: '靶场记录 1 项', done: valorantDone, hint: valorantDone ? '今天已有靶场成绩' : '记一项 100bot 或中等靶' }
     ];
   }
 
   const brainSummary = computed(function () {
     const items = getBrainTasks(currentLog.value);
     const trackDefs = [
-      { key: 'focus', name: '专注线', mark: '专', sub: '50 分钟专注 · 数字护栏' },
-      { key: 'memory', name: '记忆线', mark: '记', sub: '阅读输出 · 新技能 · 词表' },
-      { key: 'reaction', name: '反应线', mark: '反', sub: '视觉反应 · 5 次测试' }
+      { key: 'focus', name: '专注线', short: '专注', mark: '专', sub: '50 分钟专注 · 数字护栏' },
+      { key: 'memory', name: '记忆线', short: '记忆', mark: '记', sub: '阅读输出 · 新技能 · 词表' },
+      { key: 'valorant', name: '无畏契约', short: '靶场', mark: '瓦', sub: '靶场 · 100bot · 中等靶' }
     ];
     const tracks = trackDefs.map(function (d) {
       const tasks = items.filter(function (i) { return i.track === d.key; });
@@ -258,7 +409,7 @@
       done: done,
       total: items.length,
       percent: Math.round(done / items.length * 100),
-      lineSummary: tracks.map(function (t) { return t.name.slice(0, 2) + t.doneCount + '/' + t.total; }).join(' · ')
+      lineSummary: tracks.map(function (t) { return t.short + t.doneCount + '/' + t.total; }).join(' · ')
     };
   });
 
@@ -364,13 +515,15 @@
   function exportData() {
     const payload = {
       app: '重启计划',
-      version: 4,
+      version: 5,
       exportedAt: new Date().toISOString(),
       profile: store.profile,
       week: store.week,
       logs: store.logs,
       phaseTests: store.phaseTests,
-      advancedLunge: store.advancedLunge
+      advancedLunge: store.advancedLunge,
+      valorantLogs: store.valorantLogs,
+      valorantSeedVersion: store.valorantSeedVersion
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -393,6 +546,10 @@
       const ctx = new Ctx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      if (!osc || !gain || !ctx.destination) {
+        try { ctx.close(); } catch (e) { /* ignore */ }
+        return;
+      }
       osc.type = 'sine';
       osc.frequency.value = 660;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
@@ -646,6 +803,39 @@
       '</div>'
   };
 
+  const DemoMedia = {
+    props: { id: { type: String, required: true }, demo: { type: String, default: '' }, label: { type: String, default: '' } },
+    setup: function (props) {
+      const open = ref(false);
+      const video = computed(function () {
+        const map = window.HEALTH_VIDEOS || {};
+        return map[props.id] || null;
+      });
+      const src = computed(function () {
+        if (!video.value || !video.value.bvid) return '';
+        return 'https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(video.value.bvid) + '&page=1&high_quality=1&danmaku=0&autoplay=0';
+      });
+      function close() { open.value = false; }
+      return { open, video, src, close };
+    },
+    template: `<div class="demo-media">
+      <button v-if="video" type="button" class="demo-cover" @click="open = true" :aria-label="'播放真人示范：' + label">
+        <span class="demo-play">▶</span>
+        <span class="demo-cover-text"><strong>真人示范</strong><small>{{ label }}</small></span>
+      </button>
+      <demo-canvas v-else :demo="demo" :label="label"></demo-canvas>
+      <span class="demo-badge">{{ video ? "真人视频" : "动作演示" }}</span>
+      <teleport to="body">
+        <div v-if="open" class="video-modal-mask" @click.self="close">
+          <div class="video-modal-card" role="dialog" aria-modal="true" :aria-label="label + ' 真人示范视频'">
+            <div class="video-modal-head"><div><strong>{{ label }}</strong><small>{{ video.title }}<template v-if="video.by"> · {{ video.by }}</template></small></div><button type="button" class="round-btn" @click="close" aria-label="关闭视频">×</button></div>
+            <div class="video-modal-frame"><iframe :src="src" :title="label + ' 真人示范'" allowfullscreen scrolling="no" frameborder="0"></iframe></div>
+          </div>
+        </div>
+      </teleport>
+    </div>`
+  };
+
   /* ---------- 训练动作卡片 ---------- */
 
   const ExerciseCard = {
@@ -660,11 +850,6 @@
       const doneCount = computed(function () { return sets.value.filter(function (s) { return s.done; }).length; });
       const allDone = computed(function () { return doneCount.value >= 3; });
       const measureLabel = computed(function () { return props.exercise.measure === '秒' ? '秒' : '次数'; });
-      const canToggleLunge = computed(function () {
-        return (props.exercise.id === 'reverse-lunge' || props.exercise.id === 'bulgarian-split-squat') && store.week >= 4;
-      });
-      const isAdvancedLunge = computed(function () { return props.exercise.id === 'bulgarian-split-squat'; });
-      function toggleLunge() { store.advancedLunge = !store.advancedLunge; }
       function toggleSet(set) { set.done = !set.done; }
       function completeAll() {
         sets.value.forEach(function (s) {
@@ -672,16 +857,15 @@
           if (s.value === '' || s.value === null || s.value === undefined) s.value = props.exercise.targetLow;
         });
       }
-      return { tab, sets, doneCount, allDone, measureLabel, canToggleLunge, isAdvancedLunge, toggleLunge, toggleSet, completeAll, store };
+      return { tab, sets, doneCount, allDone, measureLabel, toggleSet, completeAll, store };
     },
     template: '<article class="exercise-card" :class="{ \'is-done\': allDone }">' +
-      '<div class="demo-panel"><demo-canvas :demo="exercise.demo" :label="exercise.name"></demo-canvas><span class="demo-badge">动作演示</span></div>' +
+      '<div class="demo-panel"><demo-media :id="exercise.id" :demo="exercise.demo" :label="exercise.name"></demo-media></div>' +
       '<div class="ex-main">' +
       '<header class="ex-head">' +
       '<div><h3>{{ exercise.name }}</h3><p class="ex-target">{{ exercise.target }}<span v-if="exercise.perSide"> · 每侧</span></p></div>' +
       '<span class="ex-count" :class="{ done: allDone }">{{ doneCount }}/3 组</span>' +
       '</header>' +
-      '<div v-if="canToggleLunge" class="variant-bar"><span class="variant-label">第 {{ store.week }} 周 · 下肢进阶</span><button type="button" class="variant-btn" :class="{ on: isAdvancedLunge }" @click="toggleLunge">{{ isAdvancedLunge ? "已切到保加利亚 · 点此切回反向弓步" : "切换进阶版：保加利亚分腿蹲" }}</button></div>' +
       '<div class="seg-tabs" role="tablist">' +
       '<button type="button" role="tab" :class="{ active: tab === \'cues\' }" @click="tab = \'cues\'">动作要点</button>' +
       '<button type="button" role="tab" :class="{ active: tab === \'mistakes\' }" @click="tab = \'mistakes\'">错误 &amp; 危害</button>' +
@@ -715,7 +899,7 @@
       return { done };
     },
     template: '<article class="drill-card" :class="{ done: done }">' +
-      '<div class="drill-demo"><demo-canvas :demo="drill.demo" :label="drill.name"></demo-canvas></div>' +
+      '<div class="drill-demo"><demo-media :id="drill.id" :demo="drill.demo" :label="drill.name"></demo-media></div>' +
       '<div class="drill-main">' +
       '<header class="drill-head"><div><h3>{{ drill.name }}</h3><p>{{ drill.target }}</p></div>' +
       '<label class="check-pill"><input type="checkbox" v-model="done"><span>{{ done ? "已完成" : "完成" }}</span></label></header>' +
@@ -734,7 +918,7 @@
       return { tab, cardioLog, store };
     },
     template: '<div class="panel cardio-card">' +
-      '<div class="cardio-demo"><demo-canvas :demo="cardio.demo" :label="cardio.name"></demo-canvas></div>' +
+      '<div class="cardio-demo"><demo-media :id="cardio.id" :demo="cardio.demo" :label="cardio.name"></demo-media></div>' +
       '<div class="cardio-main">' +
       '<header class="cardio-head"><div><h3>{{ cardio.name }}</h3><p>{{ cardio.target }}</p></div><span class="soft-tag">静音可做</span></header>' +
       '<p v-if="planKey === \'outdoor\' && store.week >= 4" class="coach-tip">第 4 周起：腿恢复轻松后，可把周六的球类/徒步换成间歇（热身 5 分钟 + 6 组 × 快 1 分钟 / 慢 1 分钟）；周四仍然休息，避免 6 连练。</p>' +
@@ -763,9 +947,9 @@
   const DietView = {
     setup: function () {
       const mealDefs = [
-        { key: 'breakfast', label: '早餐', time: '7:30', mark: '早', placeholder: '鸡蛋 + 牛奶 + 燕麦 + 香蕉' },
-        { key: 'lunch', label: '午餐', time: '12:00', mark: '午', placeholder: '米饭 + 肉/鱼 + 两份蔬菜' },
-        { key: 'dinner', label: '晚餐', time: '18:30', mark: '晚', placeholder: '主食 + 鱼/豆腐 + 蔬菜' }
+        { key: 'breakfast', label: '早餐', time: '7:30', mark: '早', placeholder: '例如：2 个鸡蛋 + 牛奶 250ml + 全麦面包' },
+        { key: 'lunch', label: '午餐', time: '12:00', mark: '午', placeholder: '例如：米饭一拳 + 鸡胸肉一掌 + 西兰花两拳' },
+        { key: 'dinner', label: '晚餐', time: '18:30', mark: '晚', placeholder: '例如：红薯一拳 + 鱼一条 + 青菜两拳' }
       ];
       const menuDay = ref(0);
       const proteinPct = computed(function () {
@@ -775,10 +959,26 @@
       const waterPct = computed(function () {
         return Math.round(clamp(Number(currentLog.value.diet.water) || 0, 0, 8) / 8 * 100);
       });
+      function mealBrief(result) {
+        if (!result || result.empty) return '待记录';
+        const miss = [];
+        if (!result.protein) miss.push('蛋白');
+        if (!result.veg) miss.push('蔬菜');
+        if (!result.carb) miss.push('主食');
+        return miss.length ? '缺 ' + miss.join(' / ') : '结构齐了';
+      }
+      const analysis = computed(function () { return dietSummary.value.analysis; });
+      const mealCards = computed(function () {
+        return mealDefs.map(function (def) {
+          const result = analysis.value.meals.find(function (m) { return m.key === def.key; }) || { empty: true, protein: false, veg: false, carb: false, sweet: false, fried: false };
+          return Object.assign({}, def, { result: result, brief: mealBrief(result) });
+        });
+      });
+      const snackBrief = computed(function () { return analysis.value.snack.empty ? '可选' : mealBrief(analysis.value.snack); });
       return {
         store, currentLog, dietSummary, proteinTarget, proteinPct, waterPct, proteinBars,
         takeout: DATA.takeout, menuDays: DATA.menuDays, quickProtein: DATA.quickProtein,
-        menuDay, mealDefs, setWeight, toggleWater, addProtein, toggleMeal, mealDone
+        menuDay, mealCards, analysis, snackBrief, setWeight, toggleWater, addProtein
       };
     },
     template: '<section class="view">' +
@@ -802,7 +1002,6 @@
       '<button type="button" v-for="n in 8" :key="n" class="cup" :class="{ filled: currentLog.diet.water >= n }" @click="toggleWater(n - 1)" :aria-label="\'第 \' + n + \' 杯\'"><span class="cup-water" :style="{ height: (currentLog.diet.water >= n ? \'74%\' : \'0%\') }"></span><em>{{ n }}</em></button>' +
       '</div>' +
       '<div class="progress-bar pale-blue"><span :style="{ width: waterPct + \'%\' }"></span></div>' +
-      '<div class="diet-checks"><label class="check-pill"><input type="checkbox" v-model="currentLog.diet.noSugary"><span>今天不喝含糖饮料</span></label><label class="check-pill"><input type="checkbox" v-model="currentLog.diet.noFried"><span>今天没有油炸/夜宵</span></label></div>' +
       '</div>' +
       '<div class="panel plate-panel">' +
       '<div class="panel-head"><div><h3>211 餐盘</h3><p>用手量，不看克数。</p></div></div>' +
@@ -812,19 +1011,33 @@
       '</div>' +
       '</div>' +
       '<div class="panel meals-panel">' +
-      '<div class="panel-head"><div><h3>三餐记录</h3><p>每餐勾三项，两餐达标就算 211 做对了。</p></div><span class="soft-tag orange">{{ dietSummary.mealsHit }} / 2 餐达标</span></div>' +
+      '<div class="panel-head"><div><h3>三餐记录</h3><p>直接写吃了什么，自动判断缺什么；不用再选分类。</p></div><span class="soft-tag orange">{{ analysis.badge }}</span></div>' +
       '<div class="meals-grid">' +
-      '<div class="meal-card" v-for="meal in mealDefs" :key="meal.key" :class="{ complete: mealDone(meal.key) }">' +
-      '<div class="meal-head"><span class="meal-mark">{{ meal.mark }}</span><div><strong>{{ meal.label }}</strong><small>{{ meal.time }}</small></div><span class="meal-status">{{ mealDone(meal.key) ? "211 ✓" : "待完成" }}</span></div>' +
-      '<div class="meal-checks">' +
-      '<button type="button" class="check-pill" :class="{ on: currentLog.diet.meals[meal.key].protein }" @click="toggleMeal(meal.key, \'protein\')">蛋白</button>' +
-      '<button type="button" class="check-pill" :class="{ on: currentLog.diet.meals[meal.key].veg }" @click="toggleMeal(meal.key, \'veg\')">蔬菜</button>' +
-      '<button type="button" class="check-pill" :class="{ on: currentLog.diet.meals[meal.key].carb }" @click="toggleMeal(meal.key, \'carb\')">主食</button>' +
-      '</div>' +
-      '<input type="text" class="meal-note" v-model="currentLog.diet.meals[meal.key].note" :placeholder="meal.placeholder">' +
+      '<div class="meal-card" v-for="meal in mealCards" :key="meal.key" :class="{ complete: !meal.result.empty && meal.result.protein && meal.result.veg && meal.result.carb, empty: meal.result.empty }">' +
+      '<div class="meal-head"><span class="meal-mark">{{ meal.mark }}</span><div><strong>{{ meal.label }}</strong><small>{{ meal.time }}</small></div><span class="meal-status" :class="{ ok: !meal.result.empty && meal.result.protein && meal.result.veg && meal.result.carb }">{{ meal.brief }}</span></div>' +
+      '<textarea class="meal-note" rows="2" v-model="currentLog.diet.meals[meal.key].note" :placeholder="meal.placeholder"></textarea>' +
+      '<div class="meal-tags" v-if="!meal.result.empty">' +
+      '<span class="diet-tag" :class="{ on: meal.result.protein }">蛋白</span><span class="diet-tag" :class="{ on: meal.result.veg }">蔬菜</span><span class="diet-tag" :class="{ on: meal.result.carb }">主食</span>' +
+      '<span class="diet-tag warn" v-if="meal.result.sweet">含糖</span><span class="diet-tag warn" v-if="meal.result.fried">油炸/夜宵</span>' +
       '</div>' +
       '</div>' +
-      '<div class="snack-line"><span class="meal-mark small">加</span><span class="snack-label">加餐</span><input type="text" v-model="currentLog.diet.meals.snack.note" placeholder="无糖酸奶 / 水果 / 坚果（饿了再吃）"><label class="check-pill tiny-check"><input type="checkbox" v-model="currentLog.diet.meals.snack.protein"><span>有蛋白</span></label></div>' +
+      '</div>' +
+      '<div class="snack-line"><span class="meal-mark small">加</span><span class="snack-label">加餐</span><textarea class="meal-note snack-note" rows="1" v-model="currentLog.diet.meals.snack.note" placeholder="无糖酸奶 / 水果 / 坚果（饿了再吃）"></textarea><span class="meal-status snack-status" :class="{ ok: analysis.snack.protein }">{{ snackBrief }}</span></div>' +
+      '</div>' +
+      '<div class="panel diet-analysis-panel">' +
+      '<div class="panel-head"><div><h3>今日自动分析</h3><p>按你写进三餐的食物自动判断，写完会自动更新。</p></div><span class="soft-tag purple">{{ analysis.complete ? "分析完成" : "已记 " + analysis.logged + "/3 餐" }}</span></div>' +
+      '<div class="analysis-meter-grid">' +
+      '<div class="analysis-meter"><span>蛋白质</span><strong>{{ analysis.coverage.protein }}/3 餐</strong></div>' +
+      '<div class="analysis-meter"><span>蔬菜</span><strong>{{ analysis.coverage.veg }}/3 餐</strong></div>' +
+      '<div class="analysis-meter"><span>主食</span><strong>{{ analysis.coverage.carb }}/3 餐</strong></div>' +
+      '<div class="analysis-meter"><span>水果</span><strong>{{ analysis.coverage.fruit }}/3 餐</strong></div>' +
+      '</div>' +
+      '<div class="analysis-grid">' +
+      '<div class="analysis-box"><h4>缺什么 / 待补</h4><ul class="analysis-list"><li v-for="m in analysis.missing" :key="m">{{ m }}</li></ul></div>' +
+      '<div class="analysis-box"><h4>建议</h4><ul class="analysis-list"><li v-for="t in analysis.tips" :key="t">{{ t }}</li></ul></div>' +
+      '</div>' +
+      '<p v-if="!analysis.complete" class="hint">三餐都填完后会给出完整总结；现在已记 {{ analysis.logged }}/3 餐。</p>' +
+      '<p v-if="analysis.flagged.length" class="analysis-flag">自动识别：{{ analysis.flagged.join("、") }}</p>' +
       '</div>' +
       '<div class="diet-bottom-grid">' +
       '<div class="panel takeout-panel">' +
@@ -841,13 +1054,161 @@
       '</section>'
   };
 
+  /* ---------- 无畏契约靶场记录面板 ---------- */
+  const ValorantPanel = {
+    setup: function () {
+      const projects = DATA.valorantProjects || [];
+      const selectedProjectId = ref(projects.length ? projects[0].id : '');
+      function dayRaw(projectId) {
+        const day = store.valorantLogs[store.selectedDate];
+        return day && day[projectId] ? day[projectId] : '';
+      }
+      function setValue(projectId, value) {
+        const day = ensureValorantDay(store.selectedDate);
+        const str = String(value === null || value === undefined ? '' : value).trim();
+        if (str) day[projectId] = str;
+        else delete day[projectId];
+        if (!Object.keys(day).length) delete store.valorantLogs[store.selectedDate];
+      }
+      const rows = computed(function () {
+        return projects.map(function (p) {
+          const dates = Object.keys(store.valorantLogs).filter(function (d) {
+            const day = store.valorantLogs[d] || {};
+            return valorantDailyBest(p, day[p.id]) !== null;
+          }).sort();
+          const daily = dates.map(function (d) { return valorantDailyBest(p, store.valorantLogs[d][p.id]); });
+          let best = null;
+          let average = null;
+          let attempts = 0;
+          if (daily.length) {
+            best = daily.reduce(function (a, b) { return p.better === 'higher' ? Math.max(a, b) : Math.min(a, b); });
+            average = daily.reduce(function (a, b) { return a + b; }, 0) / daily.length;
+          }
+          dates.forEach(function (d) { attempts += parseValorantAttempts(store.valorantLogs[d][p.id]).length; });
+          return {
+            project: p,
+            raw: dayRaw(p.id),
+            todayBest: valorantDailyBest(p, dayRaw(p.id)),
+            best: best,
+            average: average,
+            latest: daily.length ? daily[daily.length - 1] : null,
+            days: dates.length,
+            attempts: attempts
+          };
+        });
+      });
+      function valueText(project, value, digits) {
+        if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+        return valorantNumberText(value, digits) + ' ' + project.measure;
+      }
+      const selectedProject = computed(function () {
+        return projects.find(function (p) { return p.id === selectedProjectId.value; }) || projects[0];
+      });
+      const trend = computed(function () {
+        const p = selectedProject.value;
+        const empty = { project: p, points: [], line: '', dates: [], min: null, max: null, width: 560, height: 170 };
+        if (!p) return empty;
+        const dates = Object.keys(store.valorantLogs).filter(function (d) {
+          return valorantDailyBest(p, (store.valorantLogs[d] || {})[p.id]) !== null;
+        }).sort().slice(-14);
+        const values = dates.map(function (d) { return valorantDailyBest(p, store.valorantLogs[d][p.id]); });
+        if (!values.length) return empty;
+        const min = Math.min.apply(null, values);
+        const max = Math.max.apply(null, values);
+        const width = 560;
+        const height = 170;
+        const padX = 22;
+        const padTop = 16;
+        const padBottom = 24;
+        const span = Math.max(max - min, 0.001);
+        const points = values.map(function (v, i) {
+          return {
+            x: padX + (values.length === 1 ? (width - padX * 2) / 2 : i * (width - padX * 2) / (values.length - 1)),
+            y: padTop + (max - v) / span * (height - padTop - padBottom),
+            value: v,
+            date: dates[i],
+            label: dates[i].slice(5)
+          };
+        });
+        return {
+          project: p,
+          points: points,
+          line: points.map(function (pt) { return pt.x.toFixed(1) + ',' + pt.y.toFixed(1); }).join(' '),
+          dates: dates,
+          min: min,
+          max: max,
+          width: width,
+          height: height
+        };
+      });
+      const trendDirection = computed(function () {
+        const p = selectedProject.value;
+        return p ? (p.better === 'higher' ? '个数越多越好；线向上 = 变多' : '用时越短越好；线向下 = 变快') : '';
+      });
+      const todayCount = computed(function () {
+        const day = store.valorantLogs[store.selectedDate] || {};
+        let count = 0;
+        projects.forEach(function (p) { if (valorantDailyBest(p, day[p.id]) !== null) count += 1; });
+        return count;
+      });
+      function pickProject(id) { selectedProjectId.value = id; }
+      return { projects, store, selectedProjectId, selectedProject, rows, trend, trendDirection, todayCount, valueText, setValue, pickProject };
+    },
+    template: `
+      <div class="panel valorant-card">
+        <div class="panel-head">
+          <div><h3>无畏契约 · 靶场记录</h3><p>一个格子可以填多次成绩，用 / 隔开；100bot 用时越短越好，中等靶个数越多越好。</p></div>
+          <span class="soft-tag teal">当日已记 {{ todayCount }}/{{ projects.length }} 项</span>
+        </div>
+        <p class="valorant-note">100bot = 靶场击杀 100 个机器人计时；中等靶 = 中等难度靶个数；无准星100bot = 隐藏准星练屏幕中心感。直接填你当天每次的成绩，下面会自动取当日最好、历史最好和平均。</p>
+        <div class="valorant-rows">
+          <div class="valorant-row" v-for="row in rows" :key="row.project.id">
+            <div class="v-title">
+              <strong>{{ row.project.name }}</strong>
+              <small>{{ row.project.type === 'time' ? '秒 · 越小越好' : '个 · 越大越好' }}</small>
+            </div>
+            <div class="v-entry">
+              <input type="text" inputmode="text" autocomplete="off" spellcheck="false" :value="row.raw" :placeholder="row.project.type === 'time' ? '如 127/130/140' : '如 21/22/25'" @input="setValue(row.project.id, $event.target.value)" :aria-label="row.project.name + ' 当日成绩'">
+              <small>当日最好 <b>{{ valueText(row.project, row.todayBest) }}</b></small>
+            </div>
+            <div class="v-stats">
+              <span>个人最好 <b>{{ valueText(row.project, row.best) }}</b></span>
+              <span>平均 <b>{{ valueText(row.project, row.average, 1) }}</b></span>
+              <span>记录 <b>{{ row.days }} 天 / {{ row.attempts }} 次</b></span>
+            </div>
+          </div>
+        </div>
+        <div class="valorant-trend">
+          <div class="trend-head">
+            <div><h4>趋势</h4><p>{{ trendDirection }} · 最近最多 14 个有记录的日子</p></div>
+            <div class="trend-tabs">
+              <button type="button" v-for="p in projects" :key="p.id" :class="{ active: selectedProjectId === p.id }" @click="pickProject(p.id)">{{ p.name }}</button>
+            </div>
+          </div>
+          <div v-if="trend.points.length" class="trend-chart">
+            <svg :viewBox="'0 0 ' + trend.width + ' ' + trend.height" role="img" :aria-label="selectedProject.name + ' 趋势图'">
+              <line x1="22" y1="146" x2="538" y2="146" stroke="#dfe8e1" stroke-width="1"></line>
+              <line x1="22" y1="16" x2="22" y2="146" stroke="#dfe8e1" stroke-width="1"></line>
+              <polyline :points="trend.line" fill="none" stroke="#1b8a6b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline>
+              <circle v-for="pt in trend.points" :key="pt.date" :cx="pt.x" :cy="pt.y" r="4" fill="#ffffff" stroke="#1b8a6b" stroke-width="2.5">
+                <title>{{ pt.label }}：{{ pt.value }} {{ trend.project.measure }}</title>
+              </circle>
+            </svg>
+            <div class="trend-axis"><span>{{ trend.dates[0] }}</span><span>{{ trend.dates[trend.dates.length - 1] }}</span></div>
+            <p class="trend-caption">共 {{ trend.points.length }} 天 · 最低 {{ valueText(trend.project, trend.min) }} / 最高 {{ valueText(trend.project, trend.max) }}</p>
+          </div>
+          <p v-else class="hint">这个项目还没有成绩；填进上面的格子后会出现趋势。</p>
+        </div>
+      </div>`
+  };
+
   /* ---------- 脑子模块 ---------- */
 
   const TIMER_PANEL_HTML = `
     <div class="panel timer-panel">
       <div class="panel-head"><div><h3>专注 / 新技能计时器</h3><p>选好模式再开始；结束会自动记到当天。</p></div><span class="soft-tag purple">50 / 20 / 5</span></div>
       <div class="timer-modes">
-        <button type="button" v-for="(m, key) in timerModes" :key="key" :class="{ active: timer.mode === key }" @click="setTimerMode(key)">{{ m.label }} {{ m.minutes }}′</button>
+        <button type="button" v-for="(m, key) in timerModes" :key="key" :class="{ active: timer.mode === key }" :disabled="timer.running" @click="setTimerMode(key)">{{ m.label }} {{ m.minutes }}′</button>
       </div>
       <div class="timer-stage">
         <ring :value="timerPercent" :size="206" :stroke="14" :color="timerColor" track="#eef0f7">
@@ -859,7 +1220,7 @@
         <button type="button" class="btn" @click="finishTimer" :disabled="timerElapsed <= 0">结束并记录</button>
         <button type="button" class="btn ghost" @click="resetTimer">重置</button>
       </div>
-      <p class="hint center">{{ timerHint }} 切换模块也会继续计时。</p>
+      <p class="hint center">{{ timerHint }} 点开始后会一直走：切模块、锁屏、关闭浏览器再打开都继续；只有暂停或重置才会停。</p>
     </div>`;
 
   const BrainView = {
@@ -890,37 +1251,58 @@
       function stopTimerHandle() {
         if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
       }
+      function startTimerHandle() {
+        stopTimerHandle();
+        timerHandle = setInterval(tickTimer, 200);
+      }
+      function saveTimerState() {
+        try {
+          localStorage.setItem(BRAIN_TIMER_KEY, JSON.stringify({
+            mode: timer.mode,
+            duration: timer.duration,
+            remaining: timer.remaining,
+            running: timer.running,
+            endAt: timer.endAt,
+            targetDate: timer.targetDate
+          }));
+        } catch (e) { /* 存储在禁用时忽略 */ }
+      }
+      function clearTimerState() {
+        try { localStorage.removeItem(BRAIN_TIMER_KEY); } catch (e) { /* ignore */ }
+      }
       function setTimerMode(mode) {
         if (!timerModes[mode] || timer.mode === mode) return;
+        if (timer.running) { toast('先暂停或重置，再切换模式'); return; }
         stopTimerHandle();
-        timer.running = false;
         timer.mode = mode;
         timer.duration = timerModes[mode].minutes * 60;
         timer.remaining = timer.duration;
         timer.endAt = 0;
         timer.targetDate = null;
+        clearTimerState();
       }
       function recordFocusMinutes(mode, mins, date) {
         const log = ensureLog(date || store.selectedDate);
         if (mode === 'focus') log.brain.focusMinutes = (Number(log.brain.focusMinutes) || 0) + mins;
         if (mode === 'skill') log.brain.skillMinutes = (Number(log.brain.skillMinutes) || 0) + mins;
       }
-      function finishTimerAuto() {
+      function finishTimerAuto(silent) {
         stopTimerHandle();
         timer.running = false;
         const mode = timer.mode;
         const mins = timerModes[mode].minutes;
         if (mode === 'rest') {
-          toast('休息结束');
+          toast(silent ? '休息已结束（离线补记）' : '休息结束');
           beep();
         } else {
           recordFocusMinutes(mode, mins, timer.targetDate);
-          toast(timerModes[mode].label + ' ' + mins + ' 分钟已记录');
+          toast(timerModes[mode].label + ' ' + mins + ' 分钟已记录' + (silent ? '（离线补记）' : ''));
           beep();
         }
         timer.remaining = timer.duration;
         timer.endAt = 0;
         timer.targetDate = null;
+        clearTimerState();
       }
       function tickTimer() {
         if (!timer.running) return;
@@ -929,17 +1311,21 @@
         if (left <= 0) finishTimerAuto();
       }
       function startTimer() {
+        if (timer.remaining <= 0) timer.remaining = timer.duration;
+        if (timer.running) return;
         stopTimerHandle();
         timer.targetDate = store.selectedDate;
         timer.endAt = Date.now() + timer.remaining * 1000;
         timer.running = true;
-        timerHandle = setInterval(tickTimer, 200);
+        startTimerHandle();
+        saveTimerState();
       }
       function pauseTimer() {
         if (!timer.running) return;
         timer.remaining = Math.max(0, Math.ceil((timer.endAt - Date.now()) / 1000));
         stopTimerHandle();
         timer.running = false;
+        saveTimerState();
       }
       function toggleTimer() {
         if (timer.running) pauseTimer(); else startTimer();
@@ -958,6 +1344,7 @@
         timer.remaining = timer.duration;
         timer.endAt = 0;
         timer.targetDate = null;
+        clearTimerState();
       }
       function resetTimer() {
         stopTimerHandle();
@@ -965,6 +1352,31 @@
         timer.remaining = timer.duration;
         timer.endAt = 0;
         timer.targetDate = null;
+        clearTimerState();
+      }
+      function restoreTimer() {
+        let raw = null;
+        try { raw = JSON.parse(localStorage.getItem(BRAIN_TIMER_KEY) || 'null'); } catch (e) { raw = null; }
+        if (!raw || !timerModes[raw.mode]) return;
+        timer.mode = raw.mode;
+        timer.duration = timerModes[raw.mode].minutes * 60;
+        timer.targetDate = raw.targetDate || store.selectedDate || null;
+        if (raw.running && Number(raw.endAt) > 0) {
+          const left = Math.max(0, Math.ceil((Number(raw.endAt) - Date.now()) / 1000));
+          timer.endAt = Number(raw.endAt);
+          timer.remaining = Math.min(timer.duration, left);
+          timer.running = true;
+          if (left <= 0) {
+            timer.remaining = 0;
+            finishTimerAuto(true);
+          } else {
+            startTimerHandle();
+          }
+        } else {
+          timer.remaining = Math.max(0, Math.min(timer.duration, Number(raw.remaining) || timer.duration));
+          timer.running = false;
+          timer.endAt = 0;
+        }
       }
 
       /* 专注线：舒尔特方格 */
@@ -1218,9 +1630,22 @@
         resetReaction();
       });
 
-      onMounted(function () { window.addEventListener('keydown', onReactionKey); });
+      function onTimerVisibility() {
+        if (document.visibilityState === 'visible' && timer.running) tickTimer();
+      }
+      function onTimerFocus() {
+        if (timer.running) tickTimer();
+      }
+      onMounted(function () {
+        window.addEventListener('keydown', onReactionKey);
+        window.addEventListener('focus', onTimerFocus);
+        document.addEventListener('visibilitychange', onTimerVisibility);
+        restoreTimer();
+      });
       onBeforeUnmount(function () {
         window.removeEventListener('keydown', onReactionKey);
+        window.removeEventListener('focus', onTimerFocus);
+        document.removeEventListener('visibilitychange', onTimerVisibility);
         stopTimerHandle();
         stopMemoryTimers();
         if (schulteTimer) clearInterval(schulteTimer);
@@ -1243,7 +1668,7 @@
           <div>
             <p class="eyebrow">BRAIN · 三条线分开练</p>
             <h2>脑子</h2>
-            <p class="view-sub">专注、记忆、反应分开练。每天保底：50 分钟专注、20 分钟新技能、阅读复述、词表回忆和 1 轮反应测试；不用再边走边算。</p>
+            <p class="view-sub">专注、记忆、无畏契约靶场分开练。每天保底：50 分钟专注、20 分钟新技能、阅读复述、词表回忆和一项靶场成绩；不用再边走边算。</p>
           </div>
           <div class="head-ring"><ring :value="brainSummary.percent" :size="62" :stroke="7" color="#6c5bd4"><strong>{{ brainDone }}/{{ brainSummary.total }}</strong></ring><span>今日完成</span></div>
         </div>
@@ -1330,41 +1755,7 @@
         </template>
 
         <template v-else>
-          <div class="brain-grid">
-            <div class="panel reaction-card">
-              <div class="panel-head"><div><h3>视觉反应测试</h3><p>看到“现在点”立刻点击或按空格；只测 5 次。</p></div><span class="soft-tag teal">反应线</span></div>
-              <div class="reaction-stage">
-                <div v-if="reaction.phase === 'idle'" class="reaction-idle">
-                  <div class="big-formula small">等 → 点</div>
-                  <p>每次先等 1–3 秒，变成绿色后立刻点击或按空格。抢跑会重来这一次。</p>
-                  <button type="button" class="btn primary" @click="startReaction">开始 5 次测试</button>
-                </div>
-                <div v-else-if="reaction.phase === 'done'" class="reaction-done">
-                  <div class="done-mark teal">✓</div>
-                  <h4>本轮中位 {{ reaction.medianMs }} ms</h4>
-                  <p>今日最快 {{ reactionBestText }} · 今日已完成 {{ reactionRounds }} 轮</p>
-                  <button type="button" class="btn primary" @click="startReaction">再来一轮</button>
-                </div>
-                <div v-else class="reaction-active">
-                  <div class="game-meta"><span>第 {{ reaction.trial + 1 }} / {{ reaction.total }} 次</span><span>抢跑 {{ reaction.falseStarts }} 次</span></div>
-                  <button type="button" class="reaction-pad" :class="'phase-' + reaction.phase" :disabled="reaction.phase === 'pause'" @click="reactionResponse">
-                    <span>{{ reaction.phase === 'go' ? "现在点！" : (reaction.phase === 'waiting' ? "等变绿…" : "准备下一次…") }}</span>
-                    <small>{{ reaction.phase === 'go' ? "点击 / 按空格" : (reaction.message || (reaction.phase === 'pause' ? "马上开始下一次" : "别抢跑")) }}</small>
-                  </button>
-                  <div class="game-foot"><span>{{ reaction.times.length ? "已测 " + reaction.times.length + " 次 · 最近 " + reaction.lastMs + " ms" : "还没记录" }}</span><button type="button" class="link-btn" @click="startReaction">重新开始</button></div>
-                </div>
-              </div>
-            </div>
-            <div class="panel reaction-guide">
-              <div class="panel-head"><div><h3>反应线怎么用</h3><p>每天 1 轮就够，别刷到眼睛累。</p></div></div>
-              <ul class="cue-list">
-                <li>这个测试练的是“看到信号 → 做出动作”的认知反应速度，5 次取中位数。</li>
-                <li>抢跑会重来当前这一次，所以开始后先等变绿，不要预判。</li>
-                <li>身体反应（抛接、侧滑步）在体能页的“反应 &amp; 平衡”；两边合起来才是完整的反应训练。</li>
-                <li>今天反应明显变慢，先看昨晚睡了几小时，别急着给自己下“脑子坏了”的结论。</li>
-              </ul>
-            </div>
-          </div>
+          <valorant-panel></valorant-panel>
         </template>
 
         <div class="panel chart-panel">
@@ -1681,6 +2072,8 @@
             logs: store.logs,
             phaseTests: store.phaseTests,
             advancedLunge: store.advancedLunge,
+            valorantLogs: store.valorantLogs,
+            valorantSeedVersion: store.valorantSeedVersion,
             updatedAt: localUpdatedAt
           };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -1785,6 +2178,10 @@
         if (raw.week) store.week = clamp(Number(raw.week) || 1, 1, 12);
         store.phaseTests = normalizePhaseTests(raw.phaseTests);
         store.advancedLunge = !!raw.advancedLunge;
+        if (raw.valorantLogs && typeof raw.valorantLogs === 'object') {
+          store.valorantLogs = normalizeValorantLogs(raw.valorantLogs);
+          store.valorantSeedVersion = Number(raw.valorantSeedVersion) || store.valorantSeedVersion;
+        }
         const latest = dates[dates.length - 1];
         ensureLog(latest);
         store.selectedDate = latest;
@@ -1831,7 +2228,9 @@
           week: store.week,
           logs: store.logs,
           phaseTests: store.phaseTests,
-          advancedLunge: store.advancedLunge
+          advancedLunge: store.advancedLunge,
+          valorantLogs: store.valorantLogs,
+          valorantSeedVersion: store.valorantSeedVersion
         };
       }
       function hasLocalRecords() {
@@ -1847,6 +2246,7 @@
           if (JSON.stringify(pt[key] || blankPhaseRow()) !== blankRow) return true;
         }
         if (Number(store.profile.weight) > 0 && Number(store.profile.weight) !== 68) return true;
+        if (Object.keys(store.valorantLogs || {}).some(function (d) { return hasValorantAttempts(store.valorantLogs[d]); })) return true;
         return !!store.advancedLunge;
       }
       async function applyRemotePayload(data) {
@@ -1865,6 +2265,10 @@
           if (data.week) store.week = clamp(Number(data.week) || 1, 1, 12);
           store.phaseTests = normalizePhaseTests(data.phaseTests);
           store.advancedLunge = !!data.advancedLunge;
+          if (data.valorantLogs && typeof data.valorantLogs === 'object') {
+            store.valorantLogs = normalizeValorantLogs(data.valorantLogs);
+            store.valorantSeedVersion = Number(data.valorantSeedVersion) || store.valorantSeedVersion;
+          }
           localUpdatedAt = Number(data.updatedAt) || Date.now();
           ensureLog(store.selectedDate);
           await nextTick();
@@ -2027,7 +2431,7 @@
       '<nav class="nav" aria-label="主要模块">' +
       '<button type="button" class="nav-item diet" :class="{ active: store.tab === \'diet\' }" @click="switchTab(\'diet\')"><span class="nav-icon">食</span><span class="nav-copy"><b>饮食</b><small>211 · 蛋白 · 水</small></span><span class="nav-arrow">›</span></button>' +
       '<button type="button" class="nav-item body" :class="{ active: store.tab === \'body\' }" @click="switchTab(\'body\')"><span class="nav-icon">体</span><span class="nav-copy"><b>体能</b><small>居家训练 · 反应平衡</small></span><span class="nav-arrow">›</span></button>' +
-      '<button type="button" class="nav-item brain" :class="{ active: store.tab === \'brain\' }" @click="switchTab(\'brain\')"><span class="nav-icon">脑</span><span class="nav-copy"><b>脑子</b><small>专注 · 记忆 · 反应</small></span><span class="nav-arrow">›</span></button>' +
+      '<button type="button" class="nav-item brain" :class="{ active: store.tab === \'brain\' }" @click="switchTab(\'brain\')"><span class="nav-icon">脑</span><span class="nav-copy"><b>脑子</b><small>专注 · 记忆 · 靶场</small></span><span class="nav-arrow">›</span></button>' +
       '</nav>' +
       '<div class="sidebar-card"><div class="sidebar-card-title"><span class="pulse-dot"></span> 静音居家计划</div><p>跳跃动作已移除，换成平衡、抛接和慢速控制。练三休一，前 3 周 70% 油门。</p><div class="sidebar-meta"><span>0 器械</span><span>·</span><span>0 跳跃</span><span>·</span><span>每日 30–50 分钟</span></div></div>' +
       '<div class="sidebar-foot"><div class="sidebar-actions"><button type="button" class="export-btn" @click="triggerImport">导入记录</button><button type="button" class="export-btn" @click="exportData">导出记录</button></div><p>默认只存本机浏览器<br>云同步时只上传加密数据</p></div>' +
@@ -2104,11 +2508,13 @@
   app.component('ring', Ring);
   app.component('mini-bars', MiniBars);
   app.component('demo-canvas', DemoCanvas);
+  app.component('demo-media', DemoMedia);
   app.component('exercise-card', ExerciseCard);
   app.component('drill-card', DrillCard);
   app.component('cardio-card', CardioCard);
   app.component('diet-view', DietView);
   app.component('body-view', BodyView);
   app.component('brain-view', BrainView);
+  app.component('valorant-panel', ValorantPanel);
   app.mount('#app');
 })();
