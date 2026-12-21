@@ -1,5 +1,5 @@
 /* 重启计划 PWA Service Worker */
-const CACHE_NAME = 'restart20-cache-v4';
+const CACHE_NAME = 'restart20-cache-v5';
 const ASSETS = [
   './',
   './index.html',
